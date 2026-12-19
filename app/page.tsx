@@ -1,69 +1,28 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { GitPullRequest, LockKeyhole } from "lucide-react";
 
-export default function Home() {
+type Params = Promise<{ error?: string }>;
+
+async function Notice({ params }: { params: Params }) {
+  const { error } = await params;
+  if (!error) return null;
+  return <p role="alert" className="mt-5 text-sm text-amber-300">
+    {error === "configuration" ? "GitHub sign-in needs app credentials. See the setup guide." : "GitHub sign-in failed. Please try again."}
+  </p>;
+}
+
+export default function Home({ searchParams }: { searchParams: Params }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="grid min-h-screen place-items-center bg-[#101918] px-6 text-white">
+      <section className="w-full max-w-md">
+        <GitPullRequest className="mb-8 size-10 text-emerald-300" />
+        <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">AI code review</p>
+        <h1 className="mt-4 text-5xl font-semibold tracking-tight">Your repositories, under your control.</h1>
+        <p className="mt-5 leading-7 text-zinc-300">Sign in to manage your workspace and choose which repositories receive pull request reviews.</p>
+        <a className="mt-8 block rounded-lg bg-emerald-300 px-5 py-3 text-center font-semibold text-zinc-950 hover:bg-emerald-200" href="/api/auth/github">Continue with GitHub</a>
+        <p className="mt-4 flex items-center gap-2 text-sm text-zinc-400"><LockKeyhole size={15} />You choose repository access separately.</p>
+        <Suspense><Notice params={searchParams} /></Suspense>
+      </section>
+    </main>
   );
 }
