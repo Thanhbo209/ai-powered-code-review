@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { appOrigin, requireSession } from "@/lib/github/session";
+import { appOrigin, requireSession } from "@/lib/auth/session";
 import { connectInstallation } from "@/lib/github/installations";
 import { consumeIntent } from "@/lib/github/setup";
 import { numericId } from "@/lib/github/client";

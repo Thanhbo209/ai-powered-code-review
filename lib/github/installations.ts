@@ -4,7 +4,7 @@ import { prisma } from "../prisma";
 import { AccessError } from "../server/errors";
 import { requireWorkspaceAccess } from "../dal/workspaces";
 import { installationSnapshot, isGone, userInstallations } from "./client";
-import type { Session } from "./session";
+import type { Session } from "../auth/session";
 
 export const managers = ["OWNER", "ADMIN"] as const;
 type Snapshot = NonNullable<Awaited<ReturnType<typeof installationSnapshot>>>;

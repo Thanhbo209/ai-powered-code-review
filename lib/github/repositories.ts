@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "../prisma";
 import { AccessError } from "../server/errors";
 import { requireWorkspaceAccess } from "../dal/workspaces";
-import type { Session } from "./session";
+import type { Session } from "../auth/session";
 import { userInstallations, userRepositoryIds } from "./client";
 import { managers, requireManager, requireUserInstallation, disableInstallation, syncInstallation } from "./installations";
 

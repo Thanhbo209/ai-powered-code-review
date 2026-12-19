@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { authenticate } from "@/lib/github/oauth";
-import { appOrigin, startSession } from "@/lib/github/session";
+import { authenticate } from "@/lib/auth/github";
+import { appOrigin, startSession } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
   const jar = await cookies();

@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "../app/api/auth/github/callback/route";
-import { loginUrl } from "../lib/github/oauth";
-import { digest } from "../lib/github/session";
+import { loginUrl } from "../lib/auth/github";
+import { digest } from "../lib/auth/session";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/env", () => ({ env: {} }));

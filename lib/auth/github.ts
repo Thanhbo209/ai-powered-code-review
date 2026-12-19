@@ -1,5 +1,6 @@
 import "server-only";
 
+import { githubLogger } from "../github/log";
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
 import { prisma } from "../prisma";
@@ -37,7 +38,7 @@ export async function authenticate(code: string, verifier: string) {
   const { access_token: token, expires_in } = z.object({
     access_token: z.string().min(1), expires_in: z.number().int().positive().optional(),
   }).parse(await response.json());
-  const { data } = await new Octokit({ auth: token, log: consoleLogger }).users.getAuthenticated();
+  const { data } = await new Octokit({ auth: token, log: githubLogger }).users.getAuthenticated();
   const githubId = String(data.id);
   const profile = { username: data.login, avatarUrl: data.avatar_url };
   const user = await prisma.user.upsert({
@@ -52,6 +53,3 @@ export async function authenticate(code: string, verifier: string) {
   });
   return { session: { userId: user.id, githubId, token }, ttl: Math.min(expires_in ?? 3600, 3600) };
 }
-
-// Keep provider request details out of application logs.
-export const consoleLogger = { debug() {}, info() {}, warn() {}, error() {} };

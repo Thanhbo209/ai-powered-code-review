@@ -2,14 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireSession, clearSession } from "@/lib/github/session";
+import { requireSession } from "@/lib/auth/session";
 import { connectInstallation } from "@/lib/github/installations";
 import { manageLink, toggleReview } from "@/lib/github/repositories";
-
-export async function signOut() {
-  await clearSession();
-  redirect("/");
-}
 
 export async function updateRepository(
   workspaceId: string,
@@ -20,7 +15,12 @@ export async function updateRepository(
   const path = "/repositories?workspace=" + encodeURIComponent(workspaceId);
   try {
     if (action === "enable" || action === "disable") {
-      await toggleReview(session, workspaceId, z.uuid().parse(id), action === "enable");
+      await toggleReview(
+        session,
+        workspaceId,
+        z.uuid().parse(id),
+        action === "enable",
+      );
     } else if (action === "connect") {
       await connectInstallation(session, workspaceId, id);
     } else if (action === "sync" || action === "disconnect") {

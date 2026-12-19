@@ -4,10 +4,10 @@ import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
 import { appConfig } from "./config";
 import { AccessError } from "../server/errors";
-import { consoleLogger } from "./oauth";
-import type { Session } from "./session";
+import { githubLogger } from "./log";
+import type { Session } from "../auth/session";
 
-const options = { log: consoleLogger, request: { timeout: 10000 } };
+const options = { log: githubLogger, request: { timeout: 10000 } };
 
 function appClient(installationId?: number) {
   const config = appConfig.parse(process.env);

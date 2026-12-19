@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { loginUrl } from "@/lib/github/oauth";
-import { appOrigin, cookieOptions, randomToken } from "@/lib/github/session";
+import { loginUrl } from "@/lib/auth/github";
+import { appOrigin, cookieOptions, randomToken } from "@/lib/auth/session";
 
 export async function GET() {
   await connection();

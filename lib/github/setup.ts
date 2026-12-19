@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { appSlug } from "./config";
-import { digest, randomToken, sessionStore, type Session } from "./session";
+import { digest, randomToken, sessionStore, type Session } from "../auth/session";
 import { requireManager } from "./installations";
 import { AccessError } from "../server/errors";
 

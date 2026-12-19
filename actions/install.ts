@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/github/session";
+import { requireSession } from "@/lib/auth/session";
 import { installationUrl } from "@/lib/github/setup";
 
 export async function install(workspaceId: string) {

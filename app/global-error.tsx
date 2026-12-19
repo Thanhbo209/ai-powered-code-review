@@ -1,7 +1,7 @@
 "use client";
 
-import ErrorBoundary from "./error";
-import "./globals.css";
+import ErrorBoundary from "@/components/error-boundary";
+import "@/styles/globals.css";
 
 export default function GlobalError(props: { error: unknown; retry: () => void }) {
   return (

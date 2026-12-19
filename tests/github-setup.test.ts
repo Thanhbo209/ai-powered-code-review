@@ -5,7 +5,7 @@ const store = vi.hoisted(() => new Map<string, string>());
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/github/config", () => ({ appSlug: () => "test-app" }));
 vi.mock("../lib/github/installations", () => ({ requireManager: vi.fn() }));
-vi.mock("../lib/github/session", () => ({
+vi.mock("../lib/auth/session", () => ({
   digest: (token: string) => "hash-" + token,
   randomToken: () => "a".repeat(43),
   sessionStore: () => ({
