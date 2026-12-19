@@ -8,8 +8,8 @@ import {
   BookMarked,
   Boxes,
   ChevronRight,
-  CircleCheck,
-  CirclePause,
+  ChevronLeft,
+  ListFilter,
   LogOut,
   Menu,
   Plus,
@@ -26,6 +26,7 @@ import type { listWorkspaces } from "@/lib/dal/workspaces";
 import type { repositoryDashboard } from "@/lib/github/repositories";
 import { InstallationGroup } from "./installation-group";
 import { Overview, ReviewCoverage } from "./overview";
+import { repositoryPage } from "./repository-page";
 
 type Props = {
   username: string;
@@ -57,12 +58,6 @@ const notices = new Map([
   ["disable", "Automatic reviews disabled."],
 ]);
 
-const filters = [
-  { label: "Repositories", Icon: BookMarked, enabled: undefined },
-  { label: "Reviews enabled", Icon: CircleCheck, enabled: true },
-  { label: "Reviews off", Icon: CirclePause, enabled: false },
-];
-
 export function RepositoryDashboard({
   username,
   avatarUrl,
@@ -75,24 +70,32 @@ export function RepositoryDashboard({
 }: Props) {
   const [query, setQuery] = useState("");
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
-  const [filter, setFilter] = useState(filters[0]);
+  const [filter, setFilter] = useState("all");
+  const [requestedPage, setPage] = useState(1);
+  const list = useRef<HTMLElement>(null);
   const [read, setRead] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const notifications = useRef<HTMLDialogElement>(null);
   const workspace = memberships.find((m) => m.workspace.id === id);
   const repos = data?.groups.flatMap((g) => g.repositories) ?? [];
-  const groups =
-    data?.groups.map((group) => ({
-      ...group,
-      repositories: group.repositories.filter(
-        (repo) =>
-          (filter.enabled === undefined ||
-            filter.enabled === repo.reviewEnabled) &&
-          repo.fullName.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    })) ?? [];
-  const filtering = !!query.trim() || filter.enabled !== undefined;
+  const { visible, total, pages, page, start } = repositoryPage(
+    repos,
+    query,
+    filter,
+    requestedPage,
+  );
+  const filtering = !!query.trim() || filter !== "all";
+  function changePage(next: number) {
+    setPage(next);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: "start" });
+  }
+  function clearFilters() {
+    setQuery("");
+    setFilter("all");
+    setPage(1);
+  }
   const message = notices.get(notice ?? "");
   const status =
     message ||
@@ -110,22 +113,19 @@ export function RepositoryDashboard({
       <div className="nm-flat brand-card">
         <Brand />
       </div>
-      <nav aria-label="Repository filters">
-        <h2>Review filters</h2>
-        {filters.map((item) => (
-          <button
-            key={item.label}
-            aria-pressed={item === filter}
-            className="nm-nav nm-button"
-            onClick={() => {
-              setFilter(item);
-              drawer.current?.close();
-            }}
-          >
-            <item.Icon size={19} />
-            {item.label}
-          </button>
-        ))}
+      <nav aria-label="Navigation">
+        <a
+          href="#repositories"
+          aria-current="page"
+          className="nm-nav nm-button"
+          onClick={() => {
+            clearFilters();
+            drawer.current?.close();
+          }}
+        >
+          <BookMarked size={19} />
+          Repositories
+        </a>
       </nav>
       <nav aria-label="Workspaces">
         <h2>Workspaces</h2>
@@ -169,7 +169,7 @@ export function RepositoryDashboard({
         </button>
         {navigation}
       </dialog>
-      <main className="workspace-main">
+      <main className="workspace-main" id="repositories">
         <header className="nm-flat topbar">
           <button
             className="nm-button nm-circle menu"
@@ -221,7 +221,7 @@ export function RepositoryDashboard({
           </div>
         </header>
         <div className="nm-between page-heading">
-          <h1>{filter.label}</h1>
+          <h1>Repositories</h1>
           {id && manager && configured && (
             <form action={install.bind(null, id)}>
               <button className="nm-button primary">
@@ -250,18 +250,40 @@ export function RepositoryDashboard({
               <section
                 className="nm-flat repository-groups"
                 aria-label="Repository list"
+                ref={list}
+                tabIndex={-1}
               >
-                {repos.length > 0 && (
-                  <label className="nm-inset repo-search">
-                    <Search size={18} />
-                    <input
-                      type="search"
-                      aria-label="Search repositories"
-                      placeholder="Search repositories"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </label>
+                {(repos.length > 0 || filtering) && (
+                  <div className="repo-toolbar">
+                    <label className="nm-inset repo-search">
+                      <Search size={18} />
+                      <input
+                        type="search"
+                        aria-label="Search repositories"
+                        placeholder="Search repositories"
+                        value={query}
+                        onChange={(e) => {
+                          setQuery(e.target.value);
+                          setPage(1);
+                        }}
+                      />
+                    </label>
+                    <label className="nm-button repo-filter">
+                      <ListFilter size={17} />
+                      <select
+                        aria-label="Review status"
+                        value={filter}
+                        onChange={(e) => {
+                          setFilter(e.target.value);
+                          setPage(1);
+                        }}
+                      >
+                        <option value="all">All repositories</option>
+                        <option value="enabled">Reviews enabled</option>
+                        <option value="off">Reviews off</option>
+                      </select>
+                    </label>
+                  </div>
                 )}
                 {!filtering &&
                   data.canManage &&
@@ -282,21 +304,15 @@ export function RepositoryDashboard({
                       </button>
                     </form>
                   ))}
-                {filtering && !groups.some((g) => g.repositories.length) && (
+                {filtering && !total && (
                   <div className="nm-between connect" role="status">
                     No matching repositories.
-                    <button
-                      className="nm-button"
-                      onClick={() => {
-                        setQuery("");
-                        setFilter(filters[0]);
-                      }}
-                    >
+                    <button className="nm-button" onClick={clearFilters}>
                       Clear filters
                     </button>
                   </div>
                 )}
-                {!filtering && !groups.length && (
+                {!filtering && !data.groups.length && (
                   <div className="empty">
                     <BookMarked />
                     <h2>No accessible repositories yet</h2>
@@ -307,16 +323,55 @@ export function RepositoryDashboard({
                     </p>
                   </div>
                 )}
-                {groups
-                  .filter((g) => !filtering || g.repositories.length)
-                  .map((group) => (
+                {data.groups.map((group) => {
+                  const repositories = group.repositories.filter((repo) =>
+                    visible.has(repo),
+                  );
+                  if (
+                    !repositories.length &&
+                    (filtering || page !== 1 || group.repositories.length)
+                  )
+                    return null;
+                  return (
                     <InstallationGroup
                       key={group.id}
                       id={id}
-                      group={group}
+                      group={{ ...group, repositories }}
                       canManage={data.canManage}
                     />
-                  ))}
+                  );
+                })}
+                {pages > 1 && (
+                  <nav
+                    className="nm-between repo-pagination"
+                    aria-label="Repository pages"
+                  >
+                    <span aria-live="polite">
+                      {start + 1}–{start + visible.size} of {total}
+                    </span>
+                    <div className="nm-row">
+                      <button
+                        className="nm-button nm-circle"
+                        aria-label="Previous page"
+                        disabled={page === 1}
+                        onClick={() => changePage(page - 1)}
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
+                      <span>
+                        Page {page} of {pages}
+                      </span>
+                      <button
+                        className="nm-button nm-circle"
+                        aria-label="Next page"
+                        disabled={page === pages}
+                        onClick={() => changePage(page + 1)}
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
+                  </nav>
+                )}
               </section>
               <ReviewCoverage repos={repos} />
             </div>
