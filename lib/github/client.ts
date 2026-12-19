@@ -17,7 +17,8 @@ function appClient(installationId?: number) {
     auth: {
       appId: config.GITHUB_APP_ID,
       privateKey: config.GITHUB_PRIVATE_KEY.replaceAll("\\n", "\n"),
-      installationId,
+      // Octokit rejects an explicit undefined ID during app-level requests.
+      ...(installationId !== undefined && { installationId }),
     },
   });
 }
