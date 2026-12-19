@@ -3,6 +3,8 @@ import { expect, test, vi } from "vitest";
 import type { Prisma } from "../lib/generated/prisma/client";
 import { connectInstallation, syncInstallation } from "../lib/github/installations";
 import { repositoryDashboard, toggleReview } from "../lib/github/repositories";
+import { processDelivery } from "../lib/github/webhooks";
+import { claimPendingReview } from "../lib/dal/reviews";
 import { getWorkspaceRepository } from "../lib/dal/workspaces";
 
 vi.mock("server-only", () => ({}));
@@ -39,7 +41,7 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       const a = await workspace();
       const b = await workspace();
       const externalId = String(parseInt(a.id.slice(0, 8), 16));
-      const githubRepositoryId = -BigInt(externalId);
+      const githubRepositoryId = BigInt(externalId) + BigInt(900000000000);
       const account = { accountId: "72", type: "User", login: "tester" };
       const snapshot = { ...account, repositories: [{
         githubRepositoryId, name: "repo", fullName: "tester/repo", defaultBranch: "main", isPrivate: true,
@@ -59,6 +61,28 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       await expect(toggleReview(session, b.id, repo.id, true)).rejects.toMatchObject({ status: 404 });
       await toggleReview(session, a.id, repo.id, true);
       expect((await repositoryDashboard(session, a.id)).groups[0].repositories[0].reviewEnabled).toBe(true);
+      const pr = await tx.pullRequest.create({ data: {
+        githubPullRequestId: githubRepositoryId, number: 1, title: "test", repositoryId: repo.id,
+        headSha: "abc", baseSha: "def",
+      } });
+      const queued = await tx.review.create({ data: {
+        repositoryId: repo.id, pullRequestId: pr.id, headSha: pr.headSha, configurationRevision: 1,
+      } });
+      const event = { installation: { id: Number(externalId) }, sender: { id: 72 } };
+      const removal = { ...event, action: "removed", repositories_removed: [{ id: Number(githubRepositoryId) }] };
+      const deliveryId = crypto.randomUUID();
+      const deliver = () => processDelivery(deliveryId, "installation_repositories", removal);
+      expect(await (await deliver()).json()).toEqual({ status: "processed" });
+      expect(await (await deliver()).json()).toEqual({ status: "duplicate" });
+      expect(await claimPendingReview(queued.id)).toBe(false);
+      await processDelivery(crypto.randomUUID(), "installation_repositories", { ...event, action: "added" });
+      expect(await claimPendingReview(queued.id)).toBe(false);
+      await toggleReview(session, a.id, repo.id, true);
+      expect(await claimPendingReview(queued.id)).toBe(true);
+      expect(await claimPendingReview(queued.id)).toBe(false);
+      await processDelivery(crypto.randomUUID(), "installation", { ...event, action: "suspend" });
+      await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });
+      await connectInstallation(session, a.id, externalId);
       state.snapshot.mockResolvedValueOnce({ ...account, repositories: [] });
       await syncInstallation(externalId);
       await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });

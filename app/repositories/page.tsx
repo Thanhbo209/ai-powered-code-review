@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { GitBranch, BookMarked, RefreshCw, Plus } from "lucide-react";
 import { requireSession } from "@/lib/github/session";
@@ -21,6 +22,7 @@ const notices = new Map([
 const button = "cursor-pointer border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100";
 
 async function Dashboard({ params }: { params: Params }) {
+  await io();
   const viewer = await requireSession();
   const memberships = await listWorkspaces(viewer);
   const { workspace, notice } = await params;
@@ -34,9 +36,9 @@ async function Dashboard({ params }: { params: Params }) {
   return (
     <main className="min-h-screen bg-white text-black">
       <header className="border-b border-black">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5">
+        <div className="mx-auto flex flex-wrap max-w-6xl items-center justify-between gap-4 px-5 py-5">
           <Brand />
-          <form action={signOut}><button className="cursor-pointer text-sm text-zinc-700 hover:underline">Sign out @{viewer.username}</button></form>
+          <form action={signOut}><button className="cursor-pointer text-sm text-zinc-700 hover:underline">Sign out<span className="hidden sm:inline"> @{viewer.username}</span></button></form>
         </div>
       </header>
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 md:grid-cols-[13rem_minmax(0,1fr)]">
