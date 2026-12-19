@@ -1,0 +1,84 @@
+body {
+  --blue: #002FA7;
+  background: #fff;
+  color: #101010;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+.review-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.055em;
+}
+.login {
+  width: min(91%, 1440px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.login header { padding: 30px 0; display: flex; border-bottom: 1px solid; }
+.login-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 56% 44%;
+  align-items: stretch;
+  border-bottom: 1px solid;
+}
+.login-copy { align-self: center; padding: 72px 0; }
+.login h1 {
+  font-weight: 600;
+  font-size: clamp(2rem, 7.15vw, 113px);
+  letter-spacing: -.055em;
+  line-height: .98;
+  margin-left: -.045em;
+}
+.login h1 span { color: var(--blue); }
+.login-copy p { max-width: min(90%, 410px); margin-top: 30px; font-size: 19px; color: #444; line-height: 1.46; }
+.login-copy a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(95%, 316px);
+  background: var(--blue);
+  padding: 18px 22px;
+  color: white;
+  margin-top: 36px;
+  font-size: 17px;
+  font-weight: 600;
+  transition: background .15s;
+}
+.login-copy a:hover { background: black; }
+.login-copy .login-notice { color: var(--blue); margin-top: 16px; font-size: 15px; }
+.branch-art {
+  color: var(--blue);
+  display: grid;
+  overflow: hidden;
+  align-items: center;
+  border-inline: 1px solid #d2d2d2;
+  background-color: #F7F7F8;
+  background-image: linear-gradient(to right,#ddd 1px,transparent 1px),linear-gradient(#ddd 1px,transparent 1px);
+  background-size: 25% auto,auto 25%;
+  background-position: -1px 0,0 -1px;
+}
+.branch-art svg { width: 100%; height: 100%; overflow: visible; }
+.login footer { display: grid; grid-template-columns: repeat(3,1fr); }
+.login footer div { display: flex; align-items: center; gap: 14px; padding: 32px 20px 32px 0; font-size: 15px; }
+.login footer svg { color: var(--blue); flex: none; width: 21px; }
+@media(max-width: 760px) {
+  .login { width: 89%; }
+  .login header { padding: 20px 0; }
+  .login-grid { grid-template-columns: 1fr; }
+  .login h1 { font-size: 12.4vw; }
+  .login-copy { padding: 48px 0; }
+  .login-copy p { font-size: 17px; margin-top: 22px; max-width: 410px; }
+  .login-copy a { width: 100%; margin-top: 24px; }
+  .branch-art { height: min(57vw, 300px); border-top: 1px solid #ddd; }
+  .branch-art svg { height: 100%; min-height: 0; }
+  .login footer { grid-template-columns: 1fr; padding: 16px 0; }
+  .login footer div { padding: 9px 0; font-size: 14px; }
+}

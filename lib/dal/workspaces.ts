@@ -59,8 +59,9 @@ export async function getWorkspaceRepository(
   // Check membership in the same query that reads the protected record.
   const repository = await prisma.repository.findFirst({
     where: {
-      id: repositoryId,
+      id: repositoryId, accessible: true,
       installation: {
+        active: true,
         workspaceId,
         workspace: { memberships: { some: { userId } } },
       },
