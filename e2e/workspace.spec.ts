@@ -18,10 +18,17 @@ test("a server session opens only its own workspace and is invalidated on logout
   const userId = randomUUID();
   const workspaceId = randomUUID();
   const githubId = String(parseInt(userId.slice(0, 12), 16));
+  const avatarUrl = "https://avatars.githubusercontent.com/u/123?v=4";
   try {
+    await page.route(avatarUrl, (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>',
+      }),
+    );
     await db.query(
-      "INSERT INTO users (id, external_id, username) VALUES ($1,$2,'workspace-test')",
-      [userId, githubId],
+      "INSERT INTO users (id, external_id, username, avatar_url) VALUES ($1,$2,'workspace-test',$3)",
+      [userId, githubId, avatarUrl],
     );
     await db.query(
       "INSERT INTO workspaces (id, name, slug) VALUES ($1,'Integration test',$2)",
@@ -41,6 +48,9 @@ test("a server session opens only its own workspace and is invalidated on logout
       { name: "review-session", value: token, url: baseURL!, httpOnly: true },
     ]);
     await page.goto("/repositories");
+    const avatar = page.getByRole("button", { name: /Account settings for/ });
+    await expect(avatar.locator("img")).toHaveAttribute("src", avatarUrl);
+    await expect(avatar.locator("img")).toHaveJSProperty("naturalWidth", 40);
     await expect(
       page.getByRole("link", { name: /Integration test/ }),
     ).toBeVisible();
@@ -57,6 +67,9 @@ test("a server session opens only its own workspace and is invalidated on logout
         path: testInfo.outputPath("workspace-" + width + ".png"),
       });
     }
+    await page.route(avatarUrl, (route) => route.abort());
+    await page.reload();
+    await expect(avatar).toHaveText("WO");
     await page.getByRole("button", { name: "Open navigation" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page

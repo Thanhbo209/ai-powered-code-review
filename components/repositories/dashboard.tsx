@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Bell,
   BookMarked,
@@ -28,6 +29,7 @@ import { Overview, ReviewCoverage } from "./overview";
 
 type Props = {
   username: string;
+  avatarUrl: string | null;
   memberships: Awaited<ReturnType<typeof listWorkspaces>>;
   id?: string;
   manager: boolean;
@@ -63,6 +65,7 @@ const filters = [
 
 export function RepositoryDashboard({
   username,
+  avatarUrl,
   memberships,
   id,
   manager,
@@ -71,6 +74,7 @@ export function RepositoryDashboard({
   data,
 }: Props) {
   const [query, setQuery] = useState("");
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [filter, setFilter] = useState(filters[0]);
   const [read, setRead] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -207,7 +211,21 @@ export function RepositoryDashboard({
               aria-label={"Account settings for " + username}
               onClick={() => settings.current?.showModal()}
             >
-              {username.slice(0, 2).toUpperCase()}
+              {avatarUrl?.startsWith("https://avatars.githubusercontent.com/") &&
+              avatarUrl !== failedAvatar ? (
+                <Image
+                  src={avatarUrl}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="size-full rounded-full object-cover"
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedAvatar(avatarUrl)}
+                />
+              ) : (
+                username.slice(0, 2).toUpperCase()
+              )}
             </button>
           </div>
         </header>

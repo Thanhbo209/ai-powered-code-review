@@ -59,8 +59,8 @@ export async function requireSession() {
   const session = sessionSchema.parse(JSON.parse(raw));
   const user = await prisma.user.findUnique({
     where: { id: session.userId, externalId: session.githubId },
-    select: { username: true },
+    select: { username: true, avatarUrl: true },
   });
   if (!user) redirect("/");
-  return { ...session, username: user.username };
+  return { ...session, ...user };
 }

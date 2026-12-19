@@ -28,6 +28,7 @@ async function Dashboard({ params }: { params: Params }) {
     <RepositoryDashboard
       key={id}
       username={viewer.username}
+      avatarUrl={viewer.avatarUrl}
       memberships={memberships}
       id={id}
       manager={manager}
