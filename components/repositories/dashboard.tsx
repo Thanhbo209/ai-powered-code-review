@@ -183,16 +183,6 @@ export function RepositoryDashboard({
             <ChevronRight size={16} />
             Repositories
           </div>
-          <label className="nm-inset repo-search">
-            <Search size={18} />
-            <input
-              type="search"
-              aria-label="Search repositories"
-              placeholder="Search repositories"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
           <div className="nm-row utilities">
             <ThemeToggle />
             <button
@@ -211,8 +201,9 @@ export function RepositoryDashboard({
               aria-label={"Account settings for " + username}
               onClick={() => settings.current?.showModal()}
             >
-              {avatarUrl?.startsWith("https://avatars.githubusercontent.com/") &&
-              avatarUrl !== failedAvatar ? (
+              {avatarUrl?.startsWith(
+                "https://avatars.githubusercontent.com/",
+              ) && avatarUrl !== failedAvatar ? (
                 <Image
                   src={avatarUrl}
                   alt=""
@@ -256,13 +247,28 @@ export function RepositoryDashboard({
           <>
             <Overview repos={repos} />
             <div className="repository-panels">
-              <div className="repository-groups">
+              <section
+                className="nm-flat repository-groups"
+                aria-label="Repository list"
+              >
+                {repos.length > 0 && (
+                  <label className="nm-inset repo-search">
+                    <Search size={18} />
+                    <input
+                      type="search"
+                      aria-label="Search repositories"
+                      placeholder="Search repositories"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                )}
                 {!filtering &&
                   data.canManage &&
                   data.available.map((item) => (
                     <form
                       key={item.externalId}
-                      className="nm-between nm-flat connect"
+                      className="nm-between connect"
                       action={updateRepository.bind(
                         null,
                         id,
@@ -277,7 +283,7 @@ export function RepositoryDashboard({
                     </form>
                   ))}
                 {filtering && !groups.some((g) => g.repositories.length) && (
-                  <div className="nm-flat nm-between connect">
+                  <div className="nm-between connect" role="status">
                     No matching repositories.
                     <button
                       className="nm-button"
@@ -291,7 +297,7 @@ export function RepositoryDashboard({
                   </div>
                 )}
                 {!filtering && !groups.length && (
-                  <div className="nm-flat empty">
+                  <div className="empty">
                     <BookMarked />
                     <h2>No accessible repositories yet</h2>
                     <p>
@@ -311,7 +317,7 @@ export function RepositoryDashboard({
                       canManage={data.canManage}
                     />
                   ))}
-              </div>
+              </section>
               <ReviewCoverage repos={repos} />
             </div>
           </>

@@ -10,7 +10,7 @@ type Props = {
 
 export function InstallationGroup({ id, group, canManage }: Props) {
   return (
-    <article className="nm-flat repo-list">
+    <article className="repo-list">
       <header className="nm-between">
         <h2>@{group.accountLogin}</h2>
         {canManage && (
