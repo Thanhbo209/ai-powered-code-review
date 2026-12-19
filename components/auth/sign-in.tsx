@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/neumorphic";
 import { Suspense } from "react";
 import {
   ArrowUpRight,
@@ -17,16 +18,25 @@ async function GitHubAccess({ params }: { params: Params }) {
   await connection();
   if (!oauthConfig.safeParse(process.env).success) {
     if (process.env.NODE_ENV !== "development") {
-      return <p role="status" className="login-notice">GitHub sign-in is unavailable. Contact the site administrator.</p>;
+      return (
+        <p role="status" className="login-notice">
+          GitHub sign-in is unavailable. Contact the site administrator.
+        </p>
+      );
     }
     return (
       <>
-        <a href={registrationUrl(appOrigin())} target="_blank" rel="noopener noreferrer">
+        <a
+          className="nm-button primary"
+          href={registrationUrl(appOrigin())}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Register GitHub App <ArrowUpRight size={23} />
         </a>
         <p role="status" className="login-notice">
-          To enable sign-in, save the GitHub App’s client ID and client secret in
-          your local .env file, then restart the app.
+          To enable sign-in, save the GitHub App’s client ID and client secret
+          in your local .env file, then restart the app.
         </p>
       </>
     );
@@ -35,11 +45,13 @@ async function GitHubAccess({ params }: { params: Params }) {
   const { error } = await params;
   return (
     <>
-      <a href="/api/auth/github">
+      <a className="nm-button primary" href="/api/auth/github">
         Continue with GitHub <ArrowUpRight size={23} />
       </a>
       {error === "login" && (
-        <p role="alert" className="login-notice">GitHub sign-in failed. Please try again.</p>
+        <p role="alert" className="login-notice">
+          GitHub sign-in failed. Please try again.
+        </p>
       )}
     </>
   );
@@ -50,6 +62,7 @@ export function SignIn({ searchParams }: { searchParams: Params }) {
     <main className="login">
       <header>
         <Brand />
+        <ThemeToggle />
       </header>
       <section className="login-grid">
         <div className="login-copy">
