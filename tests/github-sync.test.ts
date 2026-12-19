@@ -1,0 +1,72 @@
+import "dotenv/config";
+import { expect, test, vi } from "vitest";
+import type { Prisma } from "../lib/generated/prisma/client";
+import { connectInstallation, syncInstallation } from "../lib/github/installations";
+import { getWorkspaceRepository } from "../lib/dal/workspaces";
+
+vi.mock("server-only", () => ({}));
+const state = vi.hoisted(() => ({
+  tx: null as Prisma.TransactionClient | null,
+  snapshot: vi.fn(), userLinks: vi.fn(), ids: vi.fn(),
+}));
+vi.mock("../lib/github/client", () => ({
+  installationSnapshot: state.snapshot, userInstallations: state.userLinks,
+  userRepositoryIds: state.ids, isGone: (e: { status: number }) => e.status === 404,
+}));
+vi.mock("../lib/prisma", () => ({
+  get prisma() {
+    return new Proxy(state.tx!, {
+      get: (target, key) => key === "$transaction"
+        ? (fn: (tx: Prisma.TransactionClient) => unknown) => fn(target)
+        : Reflect.get(target, key),
+    });
+  },
+}));
+
+test("links verified accounts, isolates workspaces and fails closed on revoked grants", async () => {
+  const { prisma } = await vi.importActual<typeof import("../lib/prisma")>("../lib/prisma");
+  const rollback = new Error("rollback");
+  try {
+    await prisma.$transaction(async tx => {
+      state.tx = tx;
+      const user = await tx.user.create({ data: { username: "tester", externalId: crypto.randomUUID() } });
+      const session = { userId: user.id, githubId: "72", token: "test" };
+      const workspace = () => tx.workspace.create({ data: {
+        slug: crypto.randomUUID(), name: "test",
+        memberships: { create: { userId: user.id, role: "OWNER" } },
+      } });
+      const a = await workspace();
+      const b = await workspace();
+      const externalId = String(parseInt(a.id.slice(0, 8), 16));
+      const githubRepositoryId = -BigInt(externalId);
+      const account = { accountId: "72", type: "User", login: "tester" };
+      const snapshot = { ...account, repositories: [{
+        githubRepositoryId, name: "repo", fullName: "tester/repo", defaultBranch: "main", isPrivate: true,
+      }] };
+      state.userLinks.mockResolvedValue([{ id: Number(externalId), account: { id: 72 } }]);
+      state.snapshot.mockResolvedValueOnce({ ...snapshot, accountId: "999" }).mockResolvedValue(snapshot);
+      await expect(connectInstallation(session, a.id, externalId)).rejects.toMatchObject({ status: 403 });
+      await connectInstallation(session, a.id, externalId);
+      await expect(connectInstallation(session, b.id, externalId)).rejects.toMatchObject({ status: 403 });
+      const repo = await tx.repository.findUniqueOrThrow({ where: { githubRepositoryId } });
+      expect(repo.reviewEnabled).toBe(false);
+      await expect(getWorkspaceRepository(session, b.id, repo.id)).rejects.toMatchObject({ status: 404 });
+      await tx.repository.update({ where: { id: repo.id }, data: { reviewEnabled: true } });
+      state.snapshot.mockResolvedValueOnce({ ...account, repositories: [] });
+      await syncInstallation(externalId);
+      await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });
+      await syncInstallation(externalId);
+      expect((await getWorkspaceRepository(session, a.id, repo.id)).reviewEnabled).toBe(false);
+      state.snapshot.mockRejectedValueOnce({ status: 404 });
+      await syncInstallation(externalId);
+      expect(await tx.installation.findUnique({ where: { externalId } })).toMatchObject({ active: false });
+      await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });
+      throw rollback;
+    });
+  } catch (error) {
+    if (error !== rollback) throw error;
+  } finally {
+    state.tx = null;
+    await prisma.$disconnect();
+  }
+});

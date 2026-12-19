@@ -34,12 +34,33 @@ export async function userInstallations(session: Session) {
   return client.paginate(client.apps.listInstallationsForAuthenticatedUser, { per_page: 100 });
 }
 
-export async function installationAccount(externalId: string) {
+export async function userRepositoryIds(session: Session, externalId: string) {
+  const client = new Octokit({ ...options, auth: session.token });
+  const repos = await client.paginate(client.apps.listInstallationReposForAuthenticatedUser, {
+    installation_id: numericId(externalId), per_page: 100,
+  });
+  return repos.map(repo => BigInt(repo.id));
+}
+
+export async function installationSnapshot(externalId: string) {
   const id = numericId(externalId);
   const { data } = await appClient().apps.getInstallation({ installation_id: id });
   const account = data.account;
   if (data.suspended_at || !account || !("login" in account) || data.id !== id) {
     return null;
   }
-  return { accountId: String(account.id), login: account.login, type: data.target_type };
+  const client = appClient(id);
+  const repos = await client.paginate(client.apps.listReposAccessibleToInstallation, { per_page: 100 });
+  return {
+    accountId: String(account.id), login: account.login, type: data.target_type,
+    repositories: repos.map(repo => ({
+      githubRepositoryId: BigInt(repo.id), name: repo.name, fullName: repo.full_name,
+      defaultBranch: repo.default_branch, isPrivate: repo.private,
+    })),
+  };
+}
+
+export function isGone(error: unknown) {
+  return typeof error === "object" && error !== null && "status" in error &&
+    (error.status === 404 || error.status === 410);
 }
