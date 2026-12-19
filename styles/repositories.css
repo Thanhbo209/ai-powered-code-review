@@ -405,6 +405,9 @@
 .repo-name h3 {
   font-size: 16px;
 }
+.repo-name h3 span {
+  color: var(--violet);
+}
 .repo-name p {
   margin-top: 6px;
   font-size: 13px;

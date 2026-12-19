@@ -8,6 +8,16 @@ type Props = {
   canManage: boolean;
 };
 
+function RepositoryName({ fullName }: { fullName: string }) {
+  const nameStart = fullName.indexOf("/") + 1;
+  return (
+    <h3>
+      {fullName.slice(0, nameStart)}
+      <span>{fullName.slice(nameStart)}</span>
+    </h3>
+  );
+}
+
 export function InstallationGroup({ id, group, canManage }: Props) {
   return (
     <article className="repo-list">
@@ -61,7 +71,7 @@ export function InstallationGroup({ id, group, canManage }: Props) {
               <BookMarked size={17} />
             </span>
             <div>
-              <h3>{repo.fullName}</h3>
+              <RepositoryName fullName={repo.fullName} />
               <p>
                 <GitBranch size={14} />
                 {repo.defaultBranch} · {repo.isPrivate ? "Private" : "Public"} ·
