@@ -22,7 +22,7 @@ export function InstallationGroup({ id, group, canManage }: Props) {
   return (
     <article className="repo-list">
       <header className="nm-between">
-        <h2>@{group.accountLogin}</h2>
+        <h2>All Repository | @{group.accountLogin}</h2>
         {canManage && (
           <div className="nm-row">
             <form
