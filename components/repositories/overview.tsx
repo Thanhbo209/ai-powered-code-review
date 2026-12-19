@@ -45,15 +45,63 @@ export function Overview({ repos }: { repos: Repo[] }) {
           </div>
         ))}
       </div>
-      <div className="coverage">
-        <div className="nm-between">
-          <h2>Review coverage</h2>
-          <span>
-            {enabled} of {total} repositories <b>{percent(enabled)}%</b>
-          </span>
-        </div>
-        <Progress value={percent(enabled)} />
-      </div>
+    </section>
+  );
+}
+
+export function ReviewCoverage({ repos }: { repos: Repo[] }) {
+  const categories = [
+    {
+      label: "All repositories",
+      Icon: BookMarked,
+      items: repos,
+      tone: "violet",
+    },
+    {
+      label: "Private",
+      Icon: LockKeyhole,
+      items: repos.filter((r) => r.isPrivate),
+      tone: "amber",
+    },
+    {
+      label: "Public",
+      Icon: Globe,
+      items: repos.filter((r) => !r.isPrivate),
+      tone: "blue",
+    },
+  ];
+  return (
+    <section className="nm-flat coverage" aria-label="Review coverage">
+      <h2>Review coverage</h2>
+      {categories.map(({ label, Icon, items, tone }, index) => {
+        const enabled = items.filter((r) => r.reviewEnabled).length;
+        const value = items.length
+          ? Math.round((100 * enabled) / items.length)
+          : 0;
+        return (
+          <div
+            key={label}
+            className={"coverage-item slide-bounce " + tone}
+            style={{ animationDelay: index * 90 + "ms" }}
+          >
+            <div className="nm-between">
+              <span className="nm-row">
+                <Icon size={17} />
+                {label}
+              </span>
+              <b>{items.length ? value + "%" : "—"}</b>
+            </div>
+            {items.length > 0 && (
+              <Progress label={label + " review coverage"} value={value} />
+            )}
+            <p>
+              {items.length
+                ? enabled + " of " + items.length + " enabled"
+                : "No repositories"}
+            </p>
+          </div>
+        );
+      })}
     </section>
   );
 }

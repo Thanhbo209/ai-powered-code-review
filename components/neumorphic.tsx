@@ -73,15 +73,15 @@ export function Counter({ value }: { value: number }) {
   return <strong className="nm-count">{count}</strong>;
 }
 
-export function Progress({ value }: { value: number }) {
+export function Progress({ label, value }: { label: string; value: number }) {
   return (
     <div
       role="progressbar"
-      aria-label="Review coverage"
+      aria-label={label}
       aria-valuenow={value}
-      className="nm-progress nm-inset"
+      className="progress-track nm-inset"
     >
-      <div style={{ width: value + "%" }} />
+      <div className="progress-fill" style={{ width: value + "%" }} />
     </div>
   );
 }

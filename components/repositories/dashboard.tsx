@@ -24,7 +24,7 @@ import { updateRepository } from "@/actions/repositories";
 import type { listWorkspaces } from "@/lib/dal/workspaces";
 import type { repositoryDashboard } from "@/lib/github/repositories";
 import { InstallationGroup } from "./installation-group";
-import { Overview } from "./overview";
+import { Overview, ReviewCoverage } from "./overview";
 
 type Props = {
   username: string;
@@ -237,60 +237,65 @@ export function RepositoryDashboard({
         ) : (
           <>
             <Overview repos={repos} />
-            {!filtering &&
-              data.canManage &&
-              data.available.map((item) => (
-                <form
-                  key={item.externalId}
-                  className="nm-between nm-flat connect"
-                  action={updateRepository.bind(
-                    null,
-                    id,
-                    "connect",
-                    item.externalId,
-                  )}
-                >
-                  <span>@{item.login}</span>
-                  <button className="nm-button primary">
-                    Connect installation
-                  </button>
-                </form>
-              ))}
-            {filtering && !groups.some((g) => g.repositories.length) && (
-              <div className="nm-flat nm-between connect">
-                No matching repositories.
-                <button
-                  className="nm-button"
-                  onClick={() => {
-                    setQuery("");
-                    setFilter(filters[0]);
-                  }}
-                >
-                  Clear filters
-                </button>
+            <div className="repository-panels">
+              <div className="repository-groups">
+                {!filtering &&
+                  data.canManage &&
+                  data.available.map((item) => (
+                    <form
+                      key={item.externalId}
+                      className="nm-between nm-flat connect"
+                      action={updateRepository.bind(
+                        null,
+                        id,
+                        "connect",
+                        item.externalId,
+                      )}
+                    >
+                      <span>@{item.login}</span>
+                      <button className="nm-button primary">
+                        Connect installation
+                      </button>
+                    </form>
+                  ))}
+                {filtering && !groups.some((g) => g.repositories.length) && (
+                  <div className="nm-flat nm-between connect">
+                    No matching repositories.
+                    <button
+                      className="nm-button"
+                      onClick={() => {
+                        setQuery("");
+                        setFilter(filters[0]);
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                )}
+                {!filtering && !groups.length && (
+                  <div className="nm-flat empty">
+                    <BookMarked />
+                    <h2>No accessible repositories yet</h2>
+                    <p>
+                      {manager
+                        ? "Install the app on selected repositories or connect an existing installation."
+                        : "Ask a workspace admin to connect GitHub."}
+                    </p>
+                  </div>
+                )}
+                {groups
+                  .filter((g) => !filtering || g.repositories.length)
+                  .map((group) => (
+                    <InstallationGroup
+                      key={group.id}
+                      id={id}
+                      group={group}
+                      canManage={data.canManage}
+                    />
+                  ))}
               </div>
-            )}
-            {!filtering && !groups.length && (
-              <div className="nm-flat empty">
-                <BookMarked />
-                <h2>No accessible repositories yet</h2>
-                <p>
-                  {manager
-                    ? "Install the app on selected repositories or connect an existing installation."
-                    : "Ask a workspace admin to connect GitHub."}
-                </p>
-              </div>
-            )}
-            {groups
-              .filter((g) => !filtering || g.repositories.length)
-              .map((group) => (
-                <InstallationGroup
-                  key={group.id}
-                  id={id}
-                  group={group}
-                  canManage={data.canManage}
-                />
-              ))}
+              <ReviewCoverage repos={repos} />
+            </div>
           </>
         )}
       </main>

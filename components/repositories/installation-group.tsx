@@ -50,8 +50,12 @@ export function InstallationGroup({ id, group, canManage }: Props) {
       {!group.repositories.length && (
         <p>No repositories available. Check the selection in GitHub.</p>
       )}
-      {group.repositories.map((repo) => (
-        <div key={repo.id} className="nm-between repo-row">
+      {group.repositories.map((repo, index) => (
+        <div
+          key={repo.id}
+          className="nm-between repo-row slide-bounce"
+          style={{ animationDelay: Math.min(index, 8) * 65 + "ms" }}
+        >
           <div className="nm-row repo-name">
             <span className="nm-inset">
               <BookMarked size={17} />
