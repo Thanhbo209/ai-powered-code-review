@@ -6,7 +6,7 @@ import { requireWorkspaceAccess } from "../dal/workspaces";
 import { installationSnapshot, isGone, userInstallations } from "./client";
 import type { Session } from "./session";
 
-const managers = ["OWNER", "ADMIN"] as const;
+export const managers = ["OWNER", "ADMIN"] as const;
 type Snapshot = NonNullable<Awaited<ReturnType<typeof installationSnapshot>>>;
 type Link = { id: string; workspaceId: string; externalId: string; syncVersion: number };
 

@@ -8,6 +8,7 @@ export default defineConfig({
   use: { baseURL, browserName: "chromium" },
   webServer: {
     command: "pnpm exec next start --hostname 127.0.0.1 --port 3100",
+    env: { APP_URL: baseURL },
     url: baseURL + "/api/health/live",
     timeout: 60_000,
   },

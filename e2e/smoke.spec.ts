@@ -25,3 +25,21 @@ test("health checks are fresh, correlated and backed by running services", async
   }
   expect(live.headers()["x-request-id"]).not.toBe(ready.headers()["x-request-id"]);
 });
+
+test("anonymous users see sign-in and cannot browse repositories", async ({ page }) => {
+  await page.goto("/repositories");
+  await expect(page.getByRole("link", { name: "Continue with GitHub" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/api/auth/github/callback?code=invalid&state=invalid");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("sign-in failed");
+});
+
+test("sign-in layout fits desktop and mobile viewports", async ({ page }, testInfo) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Continue with GitHub" })).toBeInViewport();
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: testInfo.outputPath("sign-in-" + width + ".png"), fullPage: true });
+  }
+});

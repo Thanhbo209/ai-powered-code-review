@@ -2,6 +2,7 @@ import "dotenv/config";
 import { expect, test, vi } from "vitest";
 import type { Prisma } from "../lib/generated/prisma/client";
 import { connectInstallation, syncInstallation } from "../lib/github/installations";
+import { repositoryDashboard, toggleReview } from "../lib/github/repositories";
 import { getWorkspaceRepository } from "../lib/dal/workspaces";
 
 vi.mock("server-only", () => ({}));
@@ -43,7 +44,7 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       const snapshot = { ...account, repositories: [{
         githubRepositoryId, name: "repo", fullName: "tester/repo", defaultBranch: "main", isPrivate: true,
       }] };
-      state.userLinks.mockResolvedValue([{ id: Number(externalId), account: { id: 72 } }]);
+      state.userLinks.mockResolvedValue([{ id: Number(externalId), account: { id: 72, login: "tester" } }]);
       state.snapshot.mockResolvedValueOnce({ ...snapshot, accountId: "999" }).mockResolvedValue(snapshot);
       await expect(connectInstallation(session, a.id, externalId)).rejects.toMatchObject({ status: 403 });
       await connectInstallation(session, a.id, externalId);
@@ -51,7 +52,13 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       const repo = await tx.repository.findUniqueOrThrow({ where: { githubRepositoryId } });
       expect(repo.reviewEnabled).toBe(false);
       await expect(getWorkspaceRepository(session, b.id, repo.id)).rejects.toMatchObject({ status: 404 });
-      await tx.repository.update({ where: { id: repo.id }, data: { reviewEnabled: true } });
+      state.ids.mockResolvedValue([]);
+      expect((await repositoryDashboard(session, a.id)).groups[0].repositories).toHaveLength(0);
+      await expect(toggleReview(session, a.id, repo.id, true)).rejects.toMatchObject({ status: 403 });
+      state.ids.mockResolvedValue([githubRepositoryId]);
+      await expect(toggleReview(session, b.id, repo.id, true)).rejects.toMatchObject({ status: 404 });
+      await toggleReview(session, a.id, repo.id, true);
+      expect((await repositoryDashboard(session, a.id)).groups[0].repositories[0].reviewEnabled).toBe(true);
       state.snapshot.mockResolvedValueOnce({ ...account, repositories: [] });
       await syncInstallation(externalId);
       await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });
