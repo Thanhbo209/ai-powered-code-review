@@ -1,8 +1,24 @@
 # GitHub App setup
 
+## Sign in locally first
+
+Open [localhost:3000](http://localhost:3000) in development. When credentials are missing, **Register GitHub App** opens GitHub's personal GitHub App registration form. Give it a unique name. Verify the callback is `http://localhost:3000/api/auth/github/callback` and leave webhooks inactive until you have a public HTTPS endpoint.
+
+After creation, copy **Client ID** and choose **Generate a new client secret** under the app's General settings. Put these values in your ignored `.env` file.
+
+```dotenv
+APP_URL=http://localhost:3000
+GITHUB_CLIENT_ID=your_client_id
+GITHUB_CLIENT_SECRET=your_client_secret
+```
+
+Use the client ID for OAuth. The numeric App ID is used separately for installations. Restart `pnpm dev` or run `docker compose up -d --no-deps --force-recreate app`. Refresh the homepage and choose **Continue with GitHub**. Use the same hostname in the browser and APP_URL.
+
+## Enable installations and webhooks
+
 Use a dedicated disposable repository and a separate development GitHub App. For webhooks, expose the development server through an HTTPS development URL you control. Use that same origin for APP_URL and in the browser so cookies survive the redirects.
 
-1. Open [GitHub App registration](https://github.com/settings/apps/new) under the account that will own the app. Choose a unique name and use your origin as the homepage. Keep the app private for personal testing.
+1. Open your existing app under [GitHub Apps](https://github.com/settings/apps) and update the homepage to your HTTPS origin. Keep the app private for personal testing.
 2. Set the authorization callback to `<APP_URL>/api/auth/github/callback`. Enable expiring user tokens. Leave OAuth during installation disabled. Sign-in and installation have separate callbacks.
 3. Set the setup URL to `<APP_URL>/api/github/setup`. Start installations from the workspace button so the callback includes server-issued state.
 4. Set the webhook URL to `<APP_URL>/api/github/webhook` and enable deliveries. Generate a long random webhook secret locally and use the same value in GitHub and the server environment.

@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "../app/api/auth/github/callback/route";
+import { registrationUrl } from "../lib/auth/config";
 import { loginUrl } from "../lib/auth/github";
 import { digest } from "../lib/auth/session";
 
@@ -26,4 +27,16 @@ test("rejects a mismatched state before exchanging the code", async () => {
   const response = await GET(new NextRequest("http://localhost/?code=sample&state=wrong"));
   expect(response.headers.get("location")).toContain("error=login");
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("missing OAuth credentials prevent sign-in and local setup uses the GitHub App form", () => {
+  vi.stubEnv("GITHUB_CLIENT_ID", " ");
+  vi.stubEnv("GITHUB_CLIENT_SECRET", "");
+  expect(loginUrl("state", "verifier")).toBeNull();
+  const setup = new URL(registrationUrl("http://localhost:3000"));
+  expect(setup.pathname).toBe("/settings/apps/new");
+  expect(setup.searchParams.get("callback_urls[]")).toBe("http://localhost:3000/api/auth/github/callback");
+  expect(setup.searchParams.get("setup_url")).toBe("http://localhost:3000/api/github/setup");
+  expect(setup.searchParams.get("webhook_active")).toBe("false");
+  vi.unstubAllEnvs();
 });

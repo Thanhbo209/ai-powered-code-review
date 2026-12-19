@@ -43,3 +43,15 @@ test("sign-in layout fits desktop and mobile viewports", async ({ page }, testIn
     await page.screenshot({ path: testInfo.outputPath("sign-in-" + width + ".png"), fullPage: true });
   }
 });
+
+test("GitHub authorization redirects with the local callback and PKCE", async ({ request, baseURL }) => {
+  const response = await request.get("/api/auth/github", { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  const location = new URL(response.headers().location);
+  expect(location.origin + location.pathname).toBe("https://github.com/login/oauth/authorize");
+  expect(location.searchParams.get("client_id")).toBe("playwright-client");
+  expect(location.searchParams.get("redirect_uri")).toBe(baseURL + "/api/auth/github/callback");
+  expect(location.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(location.href).not.toContain("playwright-secret");
+  expect(response.headers()["set-cookie"]).toContain("HttpOnly");
+});

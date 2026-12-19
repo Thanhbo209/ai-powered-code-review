@@ -6,13 +6,10 @@ import { z } from "zod";
 import { prisma } from "../prisma";
 import { appOrigin, digest } from "./session";
 
-const config = z.object({
-  GITHUB_CLIENT_ID: z.string().min(1),
-  GITHUB_CLIENT_SECRET: z.string().min(1),
-});
+import { oauthConfig } from "./config";
 
 export function loginUrl(state: string, verifier: string) {
-  const credentials = config.safeParse(process.env);
+  const credentials = oauthConfig.safeParse(process.env);
   if (!credentials.success) return null;
   const url = new URL("https://github.com/login/oauth/authorize");
   url.search = new URLSearchParams({
@@ -24,7 +21,7 @@ export function loginUrl(state: string, verifier: string) {
 }
 
 export async function authenticate(code: string, verifier: string) {
-  const credentials = config.parse(process.env);
+  const credentials = oauthConfig.parse(process.env);
   const response = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST", headers: { Accept: "application/json" },
     cache: "no-store", signal: AbortSignal.timeout(10000),

@@ -5,20 +5,43 @@ import {
   LockKeyhole,
   SlidersHorizontal,
 } from "lucide-react";
+import { connection } from "next/server";
+import { oauthConfig, registrationUrl } from "@/lib/auth/config";
+import { appOrigin } from "@/lib/auth/session";
 import { Brand } from "@/components/brand";
 import { BranchDiagram } from "./branch-diagram";
 
 type Params = Promise<{ error?: string }>;
 
-async function Notice({ params }: { params: Params }) {
+async function GitHubAccess({ params }: { params: Params }) {
+  await connection();
+  if (!oauthConfig.safeParse(process.env).success) {
+    if (process.env.NODE_ENV !== "development") {
+      return <p role="status" className="login-notice">GitHub sign-in is unavailable. Contact the site administrator.</p>;
+    }
+    return (
+      <>
+        <a href={registrationUrl(appOrigin())} target="_blank" rel="noopener noreferrer">
+          Register GitHub App <ArrowUpRight size={23} />
+        </a>
+        <p role="status" className="login-notice">
+          To enable sign-in, save the GitHub App’s client ID and client secret in
+          your local .env file, then restart the app.
+        </p>
+      </>
+    );
+  }
+
   const { error } = await params;
-  if (!error) return null;
   return (
-    <p role="alert" className="login-notice">
-      {error === "configuration"
-        ? "GitHub sign-in needs app credentials. See the setup guide."
-        : "GitHub sign-in failed. Please try again."}
-    </p>
+    <>
+      <a href="/api/auth/github">
+        Continue with GitHub <ArrowUpRight size={23} />
+      </a>
+      {error === "login" && (
+        <p role="alert" className="login-notice">GitHub sign-in failed. Please try again.</p>
+      )}
+    </>
   );
 }
 
@@ -39,11 +62,8 @@ export function SignIn({ searchParams }: { searchParams: Params }) {
             Sign in to manage your workspaces and turn on AI pull request
             reviews for selected GitHub repositories.
           </p>
-          <a href="/api/auth/github">
-            Continue with GitHub <ArrowUpRight size={23} />
-          </a>
           <Suspense>
-            <Notice params={searchParams} />
+            <GitHubAccess params={searchParams} />
           </Suspense>
         </div>
         <BranchDiagram />
