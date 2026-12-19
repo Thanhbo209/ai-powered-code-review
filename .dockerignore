@@ -6,3 +6,7 @@ node_modules
 !.env.example
 coverage
 lib/generated/prisma
+
+test-results
+playwright-report
+.pnpm-store
