@@ -190,10 +190,56 @@
   --tone: var(--blue);
 }
 .nm-count {
-  font-size: 30px;
+  font-size: clamp(36px, 3vw, 44px);
   font-weight: 700;
+  letter-spacing: -0.035em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  transform-origin: 30% 60%;
+}
+.metric-pop .metric-icon {
+  animation: iconShake 480ms var(--curve);
+}
+.metric-pop .nm-count {
+  animation: countShake 510ms var(--curve) 50ms;
+}
+@keyframes iconShake {
+  0%,
+  100% {
+    transform: none;
+  }
+  22% {
+    transform: translateY(-3px) scale(1.12) rotate(-13deg);
+  }
+  43% {
+    transform: translateY(-3px) scale(1.12) rotate(11deg);
+  }
+  64% {
+    transform: rotate(-7deg);
+  }
+  82% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes countShake {
+  0%,
+  100% {
+    transform: none;
+  }
+  24% {
+    transform: translate(-2px, -3px) scale(1.2) rotate(-6deg);
+    color: var(--tone);
+  }
+  44% {
+    transform: translate(2px, -3px) scale(1.2) rotate(5deg);
+    color: var(--tone);
+  }
+  65% {
+    transform: translateX(-1px) scale(1.1) rotate(-3deg);
+  }
+  82% {
+    transform: scale(1.04) rotate(2deg);
+  }
 }
 .trend {
   display: flex;

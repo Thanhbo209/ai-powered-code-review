@@ -29,10 +29,23 @@ export function Overview({ repos }: { repos: Repo[] }) {
     <section aria-label="Workspace overview">
       <div className="metrics">
         {metrics.map(({ label, Icon, value, tone }) => (
-          <div key={label} className={"metric nm-flat-hover " + tone}>
+          <div
+            key={label}
+            className={"metric nm-flat-hover " + tone}
+            onPointerEnter={(event) => {
+              if (
+                !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              )
+                event.currentTarget.classList.add("metric-pop");
+            }}
+            onAnimationEnd={(event) => {
+              if (event.animationName === "countShake")
+                event.currentTarget.classList.remove("metric-pop");
+            }}
+          >
             <div className="nm-row">
               <span className="metric-icon nm-inset">
-                <Icon size={21} />
+                <Icon size={24} />
               </span>
               {label}
             </div>
