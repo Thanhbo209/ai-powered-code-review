@@ -56,6 +56,10 @@ model Membership {
 }
 
 model Installation {
+  accountLogin String?      @map("account_login")
+  active       Boolean      @default(false)
+  syncVersion  Int          @default(0) @map("sync_version")
+  syncedAt     DateTime?    @map("synced_at") @db.Timestamptz(3)
   id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   externalId   String       @unique @map("external_id")
   workspaceId  String       @map("workspace_id") @db.Uuid
@@ -68,6 +72,7 @@ model Installation {
 }
 
 model Repository {
+  accessible            Boolean @default(false)
   id                    String  @id @default(uuid()) @db.Uuid
   githubRepositoryId    BigInt  @unique @map("github_repository_id")
   installationId        String  @map("installation_id") @db.Uuid
@@ -75,7 +80,7 @@ model Repository {
   fullName              String  @map("full_name")
   defaultBranch         String  @map("default_branch")
   isPrivate             Boolean @default(false) @map("is_private")
-  reviewEnabled         Boolean @default(true) @map("review_enabled")
+  reviewEnabled         Boolean @default(false) @map("review_enabled")
   configurationRevision Int     @default(1) @map("configuration_revision")
 
   installation Installation  @relation(fields: [installationId], references: [id])

@@ -36,9 +36,9 @@ test("scopes workspace roles and repository reads to current membership", async 
       await tx.membership.create({ data: key });
       const repo = await tx.repository.create({
         data: {
-          name: "example", fullName: "team/example", defaultBranch: "main",
+          accessible: true, name: "example", fullName: "team/example", defaultBranch: "main",
           githubRepositoryId: -BigInt("0x" + user.id.slice(0, 8)),
-          installation: { create: { externalId: crypto.randomUUID(), workspaceId: first.id } },
+          installation: { create: { active: true, externalId: crypto.randomUUID(), workspaceId: first.id } },
         },
       });
 
