@@ -1,0 +1,147 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId  String       @unique @map("external_id")
+  username    String
+  email       String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId    String?        @unique @map("external_id")
+  name          String
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships   Membership[]
+  installations Installation[]
+
+  @@map("workspaces")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Membership {
+  workspaceId String         @map("workspace_id") @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  role        MembershipRole @default(MEMBER)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Installation {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId    String         @unique @map("external_id")
+  workspaceId   String         @map("workspace_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id])
+  repositories  Repository[]
+  webhookEvents WebhookEvent[]
+
+  @@index([workspaceId])
+  @@map("installations")
+}
+
+model Repository {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId     String        @unique @map("external_id")
+  installationId String        @map("installation_id") @db.Uuid
+  fullName       String        @map("full_name")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  installation   Installation  @relation(fields: [installationId], references: [id])
+  pullRequests   PullRequest[]
+
+  @@index([installationId])
+  @@map("repositories")
+}
+
+model PullRequest {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId   String     @unique @map("external_id")
+  repositoryId String     @map("repository_id") @db.Uuid
+  number       Int
+  title        String
+  headSha      String     @map("head_sha")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  repository   Repository @relation(fields: [repositoryId], references: [id])
+  reviews      Review[]
+
+  @@unique([repositoryId, number])
+  @@map("pull_requests")
+}
+
+enum ReviewStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model Review {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId            String?      @unique @map("external_id")
+  repositoryId          String       @map("repository_id") @db.Uuid
+  pullRequestNumber     Int          @map("pull_request_number")
+  headSha               String       @map("head_sha")
+  configurationRevision String       @map("configuration_revision")
+  status                ReviewStatus @default(PENDING)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  pullRequest           PullRequest  @relation(fields: [repositoryId, pullRequestNumber], references: [repositoryId, number])
+  findings              Finding[]
+
+  @@unique([repositoryId, pullRequestNumber, headSha, configurationRevision], map: "reviews_identity_key")
+  @@map("reviews")
+}
+
+model Finding {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId String?  @unique @map("external_id")
+  reviewId   String   @map("review_id") @db.Uuid
+  filePath   String   @map("file_path")
+  line       Int?
+  message    String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  review     Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@map("findings")
+}
+
+model WebhookEvent {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Provider delivery ID, shared by retries of the same delivery.
+  externalId     String        @unique @map("external_id")
+  installationId String?       @map("installation_id") @db.Uuid
+  eventType      String        @map("event_type")
+  payload        Json
+  receivedAt     DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt    DateTime?     @map("processed_at") @db.Timestamptz(3)
+  installation   Installation? @relation(fields: [installationId], references: [id], onDelete: SetNull)
+
+  @@index([installationId])
+  @@map("webhook_events")
+}
