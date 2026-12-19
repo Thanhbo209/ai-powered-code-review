@@ -17,6 +17,7 @@ model User {
   externalId  String       @unique @map("external_id")
   username    String
   email       String?
+  avatarUrl   String?      @map("avatar_url")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   memberships Membership[]
 
@@ -27,6 +28,7 @@ model Workspace {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   externalId    String?        @unique @map("external_id")
   name          String
+  slug          String         @unique
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   memberships   Membership[]
   installations Installation[]
@@ -54,94 +56,144 @@ model Membership {
 }
 
 model Installation {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId    String         @unique @map("external_id")
-  workspaceId   String         @map("workspace_id") @db.Uuid
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  workspace     Workspace      @relation(fields: [workspaceId], references: [id])
-  repositories  Repository[]
-  webhookEvents WebhookEvent[]
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId   String       @unique @map("external_id")
+  workspaceId  String       @map("workspace_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id])
+  repositories Repository[]
 
   @@index([workspaceId])
   @@map("installations")
 }
 
 model Repository {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId     String        @unique @map("external_id")
-  installationId String        @map("installation_id") @db.Uuid
-  fullName       String        @map("full_name")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  installation   Installation  @relation(fields: [installationId], references: [id])
-  pullRequests   PullRequest[]
+  id                    String  @id @default(uuid()) @db.Uuid
+  githubRepositoryId    BigInt  @unique @map("github_repository_id")
+  installationId        String  @map("installation_id") @db.Uuid
+  name                  String
+  fullName              String  @map("full_name")
+  defaultBranch         String  @map("default_branch")
+  isPrivate             Boolean @default(false) @map("is_private")
+  reviewEnabled         Boolean @default(true) @map("review_enabled")
+  configurationRevision Int     @default(1) @map("configuration_revision")
+
+  installation Installation  @relation(fields: [installationId], references: [id])
+  pullRequests PullRequest[]
+  reviews      Review[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([installationId])
   @@map("repositories")
 }
 
 model PullRequest {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId   String     @unique @map("external_id")
-  repositoryId String     @map("repository_id") @db.Uuid
-  number       Int
-  title        String
-  headSha      String     @map("head_sha")
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  repository   Repository @relation(fields: [repositoryId], references: [id])
-  reviews      Review[]
+  id                  String           @id @default(uuid()) @db.Uuid
+  githubPullRequestId BigInt           @unique @map("github_pull_request_id")
+  repositoryId        String           @map("repository_id") @db.Uuid
+  number              Int
+  title               String
+  state               PullRequestState @default(OPEN)
+  headSha             String           @map("head_sha")
+  baseSha             String           @map("base_sha")
+
+  repository Repository @relation(fields: [repositoryId], references: [id])
+  reviews    Review[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([repositoryId, number])
+  @@unique([repositoryId, id])
   @@map("pull_requests")
+}
+
+enum PullRequestState {
+  OPEN
+  CLOSED
+  MERGED
+}
+
+model Review {
+  id                    String       @id @default(uuid()) @db.Uuid
+  repositoryId          String       @map("repository_id") @db.Uuid
+  pullRequestId         String       @map("pull_request_id") @db.Uuid
+  headSha               String       @map("head_sha")
+  configurationRevision Int          @map("configuration_revision")
+  status                ReviewStatus @default(PENDING)
+  summary               String?
+  model                 String?
+  errorMessage          String?      @map("error_message")
+
+  repository  Repository  @relation(fields: [repositoryId], references: [id])
+  pullRequest PullRequest @relation(fields: [repositoryId, pullRequestId], references: [repositoryId, id])
+  findings    Finding[]
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@unique([repositoryId, pullRequestId, headSha, configurationRevision])
+  @@index([repositoryId, pullRequestId])
+  @@index([status, createdAt])
+  @@map("reviews")
 }
 
 enum ReviewStatus {
   PENDING
-  RUNNING
+  PROCESSING
   COMPLETED
   FAILED
 }
 
-model Review {
-  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId            String?      @unique @map("external_id")
-  repositoryId          String       @map("repository_id") @db.Uuid
-  pullRequestNumber     Int          @map("pull_request_number")
-  headSha               String       @map("head_sha")
-  configurationRevision String       @map("configuration_revision")
-  status                ReviewStatus @default(PENDING)
-  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  pullRequest           PullRequest  @relation(fields: [repositoryId, pullRequestNumber], references: [repositoryId, number])
-  findings              Finding[]
-
-  @@unique([repositoryId, pullRequestNumber, headSha, configurationRevision], map: "reviews_identity_key")
-  @@map("reviews")
-}
-
 model Finding {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId String?  @unique @map("external_id")
-  reviewId   String   @map("review_id") @db.Uuid
-  filePath   String   @map("file_path")
-  line       Int?
-  message    String
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  review     Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  id          String          @id @default(uuid()) @db.Uuid
+  reviewId    String          @map("review_id") @db.Uuid
+  filePath    String          @map("file_path")
+  startLine   Int?            @map("start_line")
+  endLine     Int?            @map("end_line")
+  severity    FindingSeverity
+  category    String
+  title       String
+  description String
+  suggestion  String?
+
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([reviewId])
   @@map("findings")
 }
 
-model WebhookEvent {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Provider delivery ID, shared by retries of the same delivery.
-  externalId     String        @unique @map("external_id")
-  installationId String?       @map("installation_id") @db.Uuid
-  eventType      String        @map("event_type")
-  payload        Json
-  receivedAt     DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
-  processedAt    DateTime?     @map("processed_at") @db.Timestamptz(3)
-  installation   Installation? @relation(fields: [installationId], references: [id], onDelete: SetNull)
+enum FindingSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
 
-  @@index([installationId])
+model WebhookEvent {
+  id           String        @id @default(uuid()) @db.Uuid
+  deliveryId   String        @unique @map("delivery_id")
+  eventType    String        @map("event_type")
+  action       String?
+  payload      Json
+  status       WebhookStatus @default(PENDING)
+  attempts     Int           @default(0)
+  errorMessage String?       @map("error_message")
+  receivedAt   DateTime      @default(now()) @map("received_at")
+  processedAt  DateTime?     @map("processed_at")
+
+  @@index([status, receivedAt])
   @@map("webhook_events")
+}
+
+enum WebhookStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
 }
