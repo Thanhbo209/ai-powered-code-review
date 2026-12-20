@@ -30,38 +30,82 @@ export function numericId(id: string) {
   return Number(id);
 }
 
+export type ReviewTarget = {
+  externalId: string;
+  fullName: string;
+  repositoryId: bigint;
+  pullRequestId: bigint;
+  number: number;
+  headSha: string;
+};
+
+export async function isCurrentPull(target: ReviewTarget, signal: AbortSignal) {
+  const [owner, repo] = target.fullName.split("/");
+  const client = appClient(numericId(target.externalId));
+  const { data } = await client.pulls.get({
+    owner, repo, pull_number: target.number, request: { signal },
+  });
+  return data.state === "open" && !data.draft && data.head.sha === target.headSha &&
+    BigInt(data.id) === target.pullRequestId && BigInt(data.base.repo.id) === target.repositoryId;
+}
+
 export async function userInstallations(session: Session) {
   const client = new Octokit({ ...options, auth: session.token });
-  return client.paginate(client.apps.listInstallationsForAuthenticatedUser, { per_page: 100 });
+  return client.paginate(client.apps.listInstallationsForAuthenticatedUser, {
+    per_page: 100,
+  });
 }
 
 export async function userRepositoryIds(session: Session, externalId: string) {
   const client = new Octokit({ ...options, auth: session.token });
-  const repos = await client.paginate(client.apps.listInstallationReposForAuthenticatedUser, {
-    installation_id: numericId(externalId), per_page: 100,
-  });
-  return repos.map(repo => BigInt(repo.id));
+  const repos = await client.paginate(
+    client.apps.listInstallationReposForAuthenticatedUser,
+    {
+      installation_id: numericId(externalId),
+      per_page: 100,
+    },
+  );
+  return repos.map((repo) => BigInt(repo.id));
 }
 
 export async function installationSnapshot(externalId: string) {
   const id = numericId(externalId);
-  const { data } = await appClient().apps.getInstallation({ installation_id: id });
+  const { data } = await appClient().apps.getInstallation({
+    installation_id: id,
+  });
   const account = data.account;
-  if (data.suspended_at || !account || !("login" in account) || data.id !== id) {
+  if (
+    data.suspended_at ||
+    !account ||
+    !("login" in account) ||
+    data.id !== id
+  ) {
     return null;
   }
   const client = appClient(id);
-  const repos = await client.paginate(client.apps.listReposAccessibleToInstallation, { per_page: 100 });
+  const repos = await client.paginate(
+    client.apps.listReposAccessibleToInstallation,
+    { per_page: 100 },
+  );
   return {
-    accountId: String(account.id), login: account.login, type: data.target_type,
-    repositories: repos.map(repo => ({
-      githubRepositoryId: BigInt(repo.id), name: repo.name, fullName: repo.full_name,
-      defaultBranch: repo.default_branch, isPrivate: repo.private,
+    accountId: String(account.id),
+    login: account.login,
+    type: data.target_type,
+    repositories: repos.map((repo) => ({
+      githubRepositoryId: BigInt(repo.id),
+      name: repo.name,
+      fullName: repo.full_name,
+      defaultBranch: repo.default_branch,
+      isPrivate: repo.private,
     })),
   };
 }
 
 export function isGone(error: unknown) {
-  return typeof error === "object" && error !== null && "status" in error &&
-    (error.status === 404 || error.status === 410);
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    (error.status === 404 || error.status === 410)
+  );
 }

@@ -21,6 +21,13 @@ test("only accepts a verified signature over the exact request bytes", async () 
     },
   });
   expect((await POST(request(body + " "))).status).toBe(401);
+  expect((await POST(request("{invalid"))).status).toBe(401);
+  const malformed = request(body);
+  malformed.headers.set("x-hub-signature-256", "sha256=aa");
+  expect((await POST(malformed)).status).toBe(401);
+  const invalid = request("{invalid");
+  invalid.headers.set("x-hub-signature-256", await sign("test-only", "{invalid"));
+  expect((await POST(invalid)).status).toBe(400);
   expect(processDelivery).not.toHaveBeenCalled();
   expect((await POST(request(body))).status).toBe(200);
   expect(processDelivery).toHaveBeenCalledWith("test-delivery", "installation_repositories", { action: "added" });

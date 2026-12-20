@@ -20,6 +20,7 @@ try {
     log: { debug() {}, info() {}, warn() {}, error() {} },
   });
   const { data } = await app.apps.getAuthenticated();
+  console.log("Pull request event subscription:", data.events?.includes("pull_request") ? "enabled" : "missing");
   if (data?.slug !== process.env.GITHUB_APP_SLUG || String(data?.id) !== process.env.GITHUB_APP_ID) {
     throw new Error();
   }

@@ -46,3 +46,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /.pnpm-store/
+
+# Windows junctions to the tracked Prisma skills in .agents/skills
+/.claude/skills/prisma-*/

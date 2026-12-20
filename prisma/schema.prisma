@@ -103,6 +103,7 @@ model PullRequest {
   state               PullRequestState @default(OPEN)
   headSha             String           @map("head_sha")
   baseSha             String           @map("base_sha")
+  githubUpdatedAt     DateTime?        @map("github_updated_at") @db.Timestamptz(3)
 
   repository Repository @relation(fields: [repositoryId], references: [id])
   reviews    Review[]
@@ -128,6 +129,10 @@ model Review {
   headSha               String       @map("head_sha")
   configurationRevision Int          @map("configuration_revision")
   status                ReviewStatus @default(PENDING)
+  jobStatus             ReviewJobStatus? @map("job_status")
+  jobAttempts           Int @default(0) @map("job_attempts")
+  jobLease              String? @map("job_lease") @db.Uuid
+  dispatchAt            DateTime @default(now()) @map("dispatch_at") @db.Timestamptz(3)
   summary               String?
   model                 String?
   errorMessage          String?      @map("error_message")
@@ -143,6 +148,7 @@ model Review {
   @@unique([repositoryId, pullRequestId, headSha, configurationRevision])
   @@index([repositoryId, pullRequestId])
   @@index([status, createdAt])
+  @@index([jobStatus, dispatchAt])
   @@map("reviews")
 }
 
@@ -151,6 +157,15 @@ enum ReviewStatus {
   PROCESSING
   COMPLETED
   FAILED
+  SUPERSEDED
+}
+
+enum ReviewJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  SUPERSEDED
 }
 
 model Finding {
