@@ -43,3 +43,36 @@ test("uses GitHub totals despite exclusions and incomplete file lists", () => {
     changes({ ...snapshot, totals: undefined }, coverage).additions,
   ).toBeNull();
 });
+
+import { summarize, summarySchema } from "../lib/review-engine/summary";
+test("separates intent, observed declarations, risk hypotheses and coverage limits", () => {
+  const result = summarize(
+    {
+      ...snapshot,
+      files: [
+        {
+          ...snapshot.files[0],
+          patch: "@@ -0,0 +1 @@\n+export function verifySession() {}",
+        },
+        snapshot.files[1],
+      ],
+    },
+    coverage,
+  );
+  expect(result.intent).toBe("Update sessions");
+  expect(result.behavior).toEqual(["Added declaration for verifySession."]);
+  expect(result.risks[0]).toContain("may");
+  expect(result.tests[0]).toContain("workspace");
+  expect(result.limitations).toHaveLength(3);
+  for (const key of [
+    "intent",
+    "behavior",
+    "components",
+    "risks",
+    "tests",
+    "limitations",
+  ])
+    expect(summarySchema.safeParse({ ...result, [key]: null }).success).toBe(
+      false,
+    );
+});
