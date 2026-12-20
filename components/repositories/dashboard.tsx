@@ -29,6 +29,7 @@ import { Overview, ReviewCoverage } from "./overview";
 import { repositoryPage } from "./repository-page";
 
 type Props = {
+  failures: React.ReactNode;
   username: string;
   avatarUrl: string | null;
   memberships: Awaited<ReturnType<typeof listWorkspaces>>;
@@ -59,6 +60,7 @@ const notices = new Map([
 ]);
 
 export function RepositoryDashboard({
+  failures,
   username,
   avatarUrl,
   memberships,
@@ -246,6 +248,7 @@ export function RepositoryDashboard({
         ) : (
           <>
             <Overview repos={repos} />
+            {failures}
             <div className="repository-panels">
               <section
                 className="nm-flat repository-groups"

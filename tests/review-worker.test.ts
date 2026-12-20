@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { setupPR } from "./pr-fixture";
 import { prisma } from "../lib/prisma";
 import { dispatch, reviewQueue, reviewWorker } from "../worker/queue";
+import { withCurrentHead } from "../lib/github/review-guard";
+import { claimPendingReview } from "../lib/dal/reviews";
 import { runReview } from "../worker/reviews";
 
 vi.mock("server-only", () => ({}));
@@ -44,3 +46,95 @@ test("a durable review can be dispatched after a restart and claimed only once",
     await cleanup();
   }
 }, 12000);
+
+test("BullMQ retries transient failures and a stale GitHub head blocks publication", async () => {
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  const { send, repo, scope, cleanup } = await setupPR();
+  const queue = reviewQueue(scope);
+  const check = vi
+    .fn(async () => true)
+    .mockRejectedValueOnce(new Error("temporary"));
+  const worker = reviewWorker(scope, check);
+  try {
+    await send("retry");
+    const { id } = await prisma.review.findFirstOrThrow({
+      where: { repositoryId: repo.id },
+    });
+    await dispatch(queue, id);
+    await vi.waitFor(
+      async () =>
+        expect(await prisma.review.findUnique({ where: { id } })).toMatchObject(
+          { jobStatus: "COMPLETED", jobAttempts: 2 },
+        ),
+      { timeout: 8000 },
+    );
+    expect(await claimPendingReview(id)).toBe(true);
+    const publish = vi.fn();
+    expect(await withCurrentHead(id, { publish }, async () => false)).toBe(
+      false,
+    );
+    expect(publish).not.toHaveBeenCalled();
+    expect(await prisma.review.findUnique({ where: { id } })).toMatchObject({
+      status: "SUPERSEDED",
+    });
+  } finally {
+    await worker.close();
+    await queue.close();
+    await cleanup();
+  }
+}, 15000);
+
+test("a late worker cannot overwrite a newer push", async () => {
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  const { send, repo, payload, cleanup } = await setupPR();
+  try {
+    await send("first");
+    const { id } = await prisma.review.findFirstOrThrow({
+      where: { repositoryId: repo.id },
+    });
+    await runReview(id, async () => {
+      await send("push", {
+        ...payload,
+        action: "synchronize",
+        before: payload.pull_request.head.sha,
+        pull_request: {
+          ...payload.pull_request,
+          head: { sha: "c".repeat(40) },
+        },
+      });
+      return true;
+    });
+    expect(await prisma.review.findUnique({ where: { id } })).toMatchObject({
+      jobStatus: "SUPERSEDED",
+    });
+    expect(await claimPendingReview(id)).toBe(false);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("expired leases recover, timed-out attempts stop after three tries", async () => {
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  const { send, repo, cleanup } = await setupPR();
+  try {
+    await send("expired");
+    const { id } = await prisma.review.findFirstOrThrow({
+      where: { repositoryId: repo.id },
+    });
+    await prisma.review.update({
+      where: { id },
+      data: { jobStatus: "RUNNING", dispatchAt: new Date(0) },
+    });
+    for (let i = 0; i < 3; i++)
+      await expect(
+        runReview(id, () => new Promise(() => {}), 20),
+      ).rejects.toThrow("verification failed");
+    expect(await prisma.review.findUnique({ where: { id } })).toMatchObject({
+      jobStatus: "FAILED",
+      jobAttempts: 3,
+      status: "FAILED",
+    });
+  } finally {
+    await cleanup();
+  }
+});

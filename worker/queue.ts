@@ -1,13 +1,19 @@
 import { Queue, Worker } from "bullmq";
 import { env } from "../lib/env";
 import { prisma } from "../lib/prisma";
-import { runReview, leaseMs } from "./reviews";
+import { runReview, leaseMs, maxAttempts } from "./reviews";
 
 const connection = { url: env.REDIS_URL };
 export function reviewQueue(name = "pr-detection") {
   return new Queue<{ reviewId: string }>(name, {
     connection,
-    defaultJobOptions: { removeOnComplete: true, removeOnFail: true },
+    defaultJobOptions: {
+      attempts: maxAttempts,
+      backoff: { type: "exponential", delay: 1000 },
+      // Durable outcomes live in Postgres. Free the ID for future force-pushes.
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
   });
 }
 export function reviewWorker(

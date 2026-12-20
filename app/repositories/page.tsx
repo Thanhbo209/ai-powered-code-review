@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/auth/session";
 import { listWorkspaces } from "@/lib/dal/workspaces";
 import { appSlug } from "@/lib/github/config";
 import { repositoryDashboard } from "@/lib/github/repositories";
+import { FailedJobs } from "@/components/repositories/failed-jobs";
 
 type Params = Promise<{ workspace?: string; notice?: string }>;
 
@@ -35,6 +36,17 @@ async function Dashboard({ params }: { params: Params }) {
       configured={Boolean(slug)}
       notice={notice}
       data={data}
+      failures={
+        id && data && manager ? (
+          <FailedJobs
+            workspaceId={id}
+            userId={viewer.userId}
+            repositoryIds={data.groups.flatMap((group) =>
+              group.repositories.map((repo) => repo.id),
+            )}
+          />
+        ) : null
+      }
     />
   );
 }
