@@ -28,3 +28,11 @@ Use a dedicated disposable repository and a separate development GitHub App. For
 8. Sign in, select a workspace and install on **Only select repositories**. Choose the disposable repository. Enable reviews and verify that a second workspace cannot access it. Remove access on GitHub, check the signed delivery in GitHub's delivery history, then confirm sync hides the repository and disables reviews.
 
 Organization connections require the signed installation-created delivery from the same GitHub user who connects the workspace. If the delivery arrives after the setup callback, retry from the workspace. Local disconnect disables the integration but preserves its history. Uninstall the GitHub App in GitHub settings to withdraw GitHub's grant.
+
+## Pull request detection
+
+In GitHub App settings, open Permissions & events and subscribe to **Pull request**.
+Enable webhooks with the existing HTTPS endpoint ending in `/api/github/webhook`,
+use JSON and save the matching webhook secret. Check Recent deliveries with a
+disposable repository. Open, synchronize, reopen or mark a non-draft PR ready
+for review. Only accessible, enabled repositories in active installations qualify.

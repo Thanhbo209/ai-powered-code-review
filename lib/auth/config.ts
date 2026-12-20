@@ -17,6 +17,7 @@ export function registrationUrl(origin: string) {
     public: "false",
     contents: "read",
     pull_requests: "write",
+    "events[]": "pull_request",
     webhook_active: "false",
   }).toString();
   return url.href;
