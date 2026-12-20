@@ -10,7 +10,7 @@
   margin: 22px 0;
   align-items: end;
 }
-.review-filters label {
+.review-field {
   display: grid;
   gap: 7px;
   flex: 1;
@@ -18,13 +18,16 @@
   color: var(--secondary-text);
   font-size: 13px;
 }
-.review-filters select {
+.review-field [data-slot="select-trigger"] {
+  height: 44px;
+  cursor: pointer;
+  border: none;
   border-radius: 14px;
   box-shadow: var(--pressed);
   color: var(--foreground);
   padding: 12px;
   background: var(--background);
-  text-transform: capitalize;
+
   width: 100%;
 }
 .review-filters a {

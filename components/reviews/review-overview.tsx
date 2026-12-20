@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import Markdown from "react-markdown";
 import {
   ChevronDown,
@@ -138,28 +143,32 @@ export function ReviewOverview({ details }: { details: Fields }) {
           );
           return (
             visible.length > 0 && (
-              <details key={name} open={name === "Pull request"}>
-                <summary>
+              <Collapsible key={name} defaultOpen={name === "Pull request"}>
+                <CollapsibleTrigger>
                   <Icon size={17} />
                   {name}
                   <ChevronDown size={16} />
-                </summary>
-                <dl>
-                  {visible.map((k) => (
-                    <div
-                      key={k}
-                      className={
-                        ["Summary", "Error", "Head SHA", "Base SHA"].includes(k)
-                          ? "pr-wide"
-                          : undefined
-                      }
-                    >
-                      <dt>{k}</dt>
-                      <dd>{format(k, details[k])}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <dl>
+                    {visible.map((k) => (
+                      <div
+                        key={k}
+                        className={
+                          ["Summary", "Error", "Head SHA", "Base SHA"].includes(
+                            k,
+                          )
+                            ? "pr-wide"
+                            : undefined
+                        }
+                      >
+                        <dt>{k}</dt>
+                        <dd>{format(k, details[k])}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </CollapsibleContent>
+              </Collapsible>
             )
           );
         })}

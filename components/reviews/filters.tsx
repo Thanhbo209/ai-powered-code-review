@@ -1,5 +1,37 @@
+import { FilterSelect } from "@/components/filter-select";
+import { Button } from "@/components/ui/button";
 import { findingSchema } from "@/lib/review-engine/finding-schema";
 import { states } from "@/lib/dal/review-history";
+
+function field(
+  label: string,
+  all: string,
+  choices: readonly string[],
+  selected?: string,
+) {
+  const name = label.toLowerCase();
+  return (
+    <div className="review-field">
+      <span>{label}</span>
+      <FilterSelect
+        key={selected ?? "all"}
+        name={name}
+        label={label}
+        defaultValue={selected ?? "all"}
+        options={[
+          { value: "all", label: all },
+          ...choices.map((value) => ({
+            value,
+            label:
+              value[0].toUpperCase() +
+              value.slice(1).toLowerCase().replaceAll(/[-_]/g, " "),
+          })),
+        ]}
+      />
+    </div>
+  );
+}
+
 export function ReviewFilters({
   workspace,
   status,
@@ -18,42 +50,24 @@ export function ReviewFilters({
       {workspace && (
         <>
           <input type="hidden" name="workspace" value={workspace} />
-          <label>
-            Status
-            <select name="status" defaultValue={status ?? ""}>
-              <option value="">All statuses</option>
-              {states.map((s) => (
-                <option key={s} value={s}>
-                  {s.toLowerCase()}
-                </option>
-              ))}
-            </select>
-          </label>
+          {field("Status", "All statuses", states, status)}
         </>
       )}
-      <label>
-        Severity
-        <select name="severity" defaultValue={severity ?? ""}>
-          <option value="">All severities</option>
-          {findingSchema.shape.severity.options.map((s) => (
-            <option key={s} value={s}>
-              {s.toLowerCase()}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Category
-        <select name="category" defaultValue={category ?? ""}>
-          <option value="">All categories</option>
-          {findingSchema.shape.category.options.map((s) => (
-            <option key={s} value={s}>
-              {s.replaceAll("-", " ")}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button className="nm-button primary">Apply filters</button>
+      {field(
+        "Severity",
+        "All severities",
+        findingSchema.shape.severity.options,
+        severity,
+      )}
+      {field(
+        "Category",
+        "All categories",
+        findingSchema.shape.category.options,
+        category,
+      )}
+      <Button variant="plain" type="submit" className="nm-button primary">
+        Apply filters
+      </Button>
       <a href={reset}>Reset</a>
     </form>
   );

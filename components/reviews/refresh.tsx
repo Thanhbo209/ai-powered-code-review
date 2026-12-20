@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -14,7 +15,8 @@ export function ReviewRefresh({ active }: { active: boolean }) {
     return () => clearInterval(timer);
   }, [active, pending, router]);
   return (
-    <button
+    <Button
+      variant="plain"
       type="button"
       className="nm-button"
       disabled={pending}
@@ -25,6 +27,6 @@ export function ReviewRefresh({ active }: { active: boolean }) {
       <span aria-live="polite">
         {pending ? "Refreshing…" : active ? "Auto-refresh · 20s" : "Refresh"}
       </span>
-    </button>
+    </Button>
   );
 }

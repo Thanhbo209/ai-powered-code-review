@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import type { ChangeSummary } from "@/lib/review-engine/summary";
 import { FlaskConical, ShieldQuestion, GitCompare } from "lucide-react";
 
@@ -69,14 +74,18 @@ export function SummaryPanel({ summary: s }: { summary: ChangeSummary }) {
         <p className="diff-warning">{s.limitations.join(" ")}</p>
       )}
       {s.exclusions.length > 0 && (
-        <details>
-          <summary>Review exclusions ({s.exclusions.length})</summary>
-          {s.exclusions.map((e, i) => (
-            <p key={i}>
-              {e.path} · {e.reason.replaceAll("-", " ")}
-            </p>
-          ))}
-        </details>
+        <Collapsible>
+          <CollapsibleTrigger>
+            Review exclusions ({s.exclusions.length})
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            {s.exclusions.map((e, i) => (
+              <p key={i}>
+                {e.path} · {e.reason.replaceAll("-", " ")}
+              </p>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </section>
   );

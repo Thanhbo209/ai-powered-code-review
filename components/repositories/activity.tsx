@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -88,7 +89,8 @@ export function RecentActivity({
     <section className="nm-flat activity" aria-label="Recent activity">
       <div className="nm-between">
         <h2>Recent activity</h2>
-        <button
+        <Button
+          variant="plain"
           aria-label="Refresh activity"
           className="nm-button nm-circle"
           disabled={refreshing}
@@ -98,22 +100,27 @@ export function RecentActivity({
             size={16}
             className={refreshing ? "animate-spin" : undefined}
           />
-        </button>
+        </Button>
       </div>
       <div
         className="activity-filters nm-inset"
         role="group"
         aria-label="Show activity"
       >
-        <button
+        <Button
+          variant="plain"
           aria-pressed={!pendingOnly}
           onClick={() => setPendingOnly(false)}
         >
           All events
-        </button>
-        <button aria-pressed={pendingOnly} onClick={() => setPendingOnly(true)}>
+        </Button>
+        <Button
+          variant="plain"
+          aria-pressed={pendingOnly}
+          onClick={() => setPendingOnly(true)}
+        >
           Pending ({pending.length})
-        </button>
+        </Button>
       </div>
       {items.length ? (
         <ul className="activity-feed" key={String(pendingOnly)}>

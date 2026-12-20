@@ -73,8 +73,13 @@ test("a server session opens only its own workspace and is invalidated on logout
       page.getByRole("heading", { name: "Review history" }),
     ).toBeVisible();
     await expect(page.getByText(/No reviews yet/)).toBeVisible();
-    await page.getByLabel("Severity").selectOption("HIGH");
+    await page.getByRole("combobox", { name: "Status" }).press("Enter");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("combobox", { name: "Severity" }).click();
+    await page.getByRole("option", { name: "High", exact: true }).click();
     await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/severity=HIGH/);
     await expect(page.getByText(/No reviews match/)).toBeVisible();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 
 export default function ErrorBoundary({
   retry,
@@ -12,13 +13,14 @@ export default function ErrorBoundary({
       <p className="my-4">
         Try again. If the problem continues, come back in a few minutes.
       </p>
-      <button
+      <Button
+        variant="plain"
         type="button"
         onClick={retry}
         className="rounded-md bg-foreground px-4 py-2 text-background"
       >
         Try again
-      </button>
+      </Button>
     </main>
   );
 }

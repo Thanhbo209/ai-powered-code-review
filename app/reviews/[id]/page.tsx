@@ -1,3 +1,9 @@
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { SummaryPanel } from "@/components/reviews/summary";
 import { ReviewFilters } from "@/components/reviews/filters";
 import { filters } from "@/lib/dal/review-history";
@@ -132,7 +138,9 @@ async function Detail({ params, searchParams }: Props) {
         </div>
         {data.canRerun && (
           <form action={rerunReview.bind(null, id)}>
-            <button className="nm-button">Re-review commit</button>
+            <Button variant="plain" type="submit" className="nm-button">
+              Re-review commit
+            </Button>
           </form>
         )}
         {details.Error && (
@@ -142,21 +150,23 @@ async function Detail({ params, searchParams }: Props) {
         )}
         <ReviewOverview details={details} />
         {saved && (
-          <details open={!diff}>
-            <summary>
+          <Collapsible defaultOpen={!diff}>
+            <CollapsibleTrigger>
               Saved worker coverage · {saved.partial ? "Partial" : "Complete"}{" "}
               <ChevronDown size={16} />
-            </summary>
-            <p>
-              {saved.includedFiles} of {saved.totalFiles} files included ·{" "}
-              {saved.chunkCount} chunks · {saved.unlisted} unlisted
-            </p>
-            {saved.skipped.map((f) => (
-              <p key={f.path}>
-                {f.path} · {f.reason.replaceAll("-", " ")}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <p>
+                {saved.includedFiles} of {saved.totalFiles} files included ·{" "}
+                {saved.chunkCount} chunks · {saved.unlisted} unlisted
               </p>
-            ))}
-          </details>
+              {saved.skipped.map((f) => (
+                <p key={f.path}>
+                  {f.path} · {f.reason.replaceAll("-", " ")}
+                </p>
+              ))}
+            </CollapsibleContent>
+          </Collapsible>
         )}
       </section>
       {data.changeSummary && <SummaryPanel summary={data.changeSummary} />}
@@ -191,26 +201,28 @@ async function Detail({ params, searchParams }: Props) {
             {details.Model} · {details.Summary}
           </p>
           {saved?.ai && (
-            <details>
-              <summary>
+            <Collapsible>
+              <CollapsibleTrigger>
                 <ChevronDown size={16} />
                 AI coverage · {saved.ai.files.length} files checked
-              </summary>
-              {saved.ai.files.map(({ path, count }) => (
-                <p key={path} className="nm-between">
-                  <code>{path}</code>
-                  <span>
-                    {count} {count === 1 ? "chunk" : "chunks"}
-                  </span>
-                </p>
-              ))}
-              {saved.ai.skipped.map(({ path, reason }, i) => (
-                <p key={i} className="nm-between diff-warning">
-                  <code>{path}</code>
-                  <span>Skipped · {reason}</span>
-                </p>
-              ))}
-            </details>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                {saved.ai.files.map(({ path, count }) => (
+                  <p key={path} className="nm-between">
+                    <code>{path}</code>
+                    <span>
+                      {count} {count === 1 ? "chunk" : "chunks"}
+                    </span>
+                  </p>
+                ))}
+                {saved.ai.skipped.map(({ path, reason }, i) => (
+                  <p key={i} className="nm-between diff-warning">
+                    <code>{path}</code>
+                    <span>Skipped · {reason}</span>
+                  </p>
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
           )}
           {data.findings.length > 0 && (
             <ReviewFilters
@@ -227,54 +239,58 @@ async function Detail({ params, searchParams }: Props) {
             </p>
           )}
           {findings.map((f) => (
-            <details key={f.id} open>
-              <summary>
+            <Collapsible key={f.id} defaultOpen>
+              <CollapsibleTrigger>
                 <ChevronDown size={16} />
                 {f.severity} · {f.title}
-              </summary>
-              <p>
-                {f.category} ·{" "}
-                <a
-                  className="underline"
-                  href={fileLink(
-                    repo,
-                    details["Head SHA"],
-                    f.filePath,
-                    f.startLine,
-                    f.endLine,
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {f.filePath}
-                  {f.startLine && " · Line " + f.startLine}
-                </a>{" "}
-                {f.confidence !== null &&
-                  " · Heuristic confidence " +
-                    Math.round(f.confidence * 100) +
-                    "%"}
-              </p>
-              <pre className="my-3 overflow-auto rounded-xl bg-black/10 p-3">
-                <code>{f.evidence}</code>
-              </pre>
-              <div>{f.description}</div>
-              {f.githubCommentId ? (
-                <a
-                  className="underline"
-                  href={github + "#discussion_r" + f.githubCommentId}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View inline comment
-                </a>
-              ) : (
-                details.Publication === "PUBLISHED" &&
-                !data.repeated && <p>Included in the GitHub review summary.</p>
-              )}
-              <p>
-                <strong>Suggested fix</strong> · {f.suggestion}
-              </p>
-            </details>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <p>
+                  {f.category} ·{" "}
+                  <a
+                    className="underline"
+                    href={fileLink(
+                      repo,
+                      details["Head SHA"],
+                      f.filePath,
+                      f.startLine,
+                      f.endLine,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {f.filePath}
+                    {f.startLine && " · Line " + f.startLine}
+                  </a>{" "}
+                  {f.confidence !== null &&
+                    " · Heuristic confidence " +
+                      Math.round(f.confidence * 100) +
+                      "%"}
+                </p>
+                <pre className="my-3 overflow-auto rounded-xl bg-black/10 p-3">
+                  <code>{f.evidence}</code>
+                </pre>
+                <div>{f.description}</div>
+                {f.githubCommentId ? (
+                  <a
+                    className="underline"
+                    href={github + "#discussion_r" + f.githubCommentId}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View inline comment
+                  </a>
+                ) : (
+                  details.Publication === "PUBLISHED" &&
+                  !data.repeated && (
+                    <p>Included in the GitHub review summary.</p>
+                  )
+                )}
+                <p>
+                  <strong>Suggested fix</strong> · {f.suggestion}
+                </p>
+              </CollapsibleContent>
+            </Collapsible>
           ))}
         </section>
       )}

@@ -124,12 +124,6 @@
   height: 42px;
   flex: 0 1 auto;
 }
-.repo-filter select {
-  cursor: pointer;
-  height: 100%;
-  background: var(--background);
-  outline: none;
-}
 .repo-filter:focus-within {
   outline: 3px solid var(--violet);
   outline-offset: 4px;
@@ -545,37 +539,34 @@
   padding: 8px 6px;
   gap: 12px;
 }
-.switch-track {
-  width: 44px;
-  border-radius: 999px;
-  padding: 4px;
+.review-switch {
+  font-size: 13px;
+  cursor: pointer;
 }
-.switch-track::before {
-  content: "";
-  display: block;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
+.review-switch [data-slot="switch"] {
+  cursor: pointer;
+  box-shadow: var(--pressed);
   background: var(--background);
-  box-shadow: 2px 2px 4px #161d4844;
-  transition: transform 0.25s var(--curve);
 }
-[aria-checked="true"] .switch-track {
-  background: var(--gradient);
+.review-switch [data-slot="switch"][data-checked] {
+  background: #5645c4;
   box-shadow: none;
 }
-[aria-checked="true"] .switch-track::before {
-  transform: translateX(19px);
+.review-switch [data-slot="switch-thumb"] {
+  background: var(--secondary-text);
+}
+.review-switch [data-slot="switch-thumb"][data-checked] {
   background: white;
 }
-.workspace-shell dialog {
-  color: inherit;
-  background: var(--background);
-  border: 0;
-}
-.workspace-shell dialog::backdrop {
+[data-slot="dialog-overlay"] {
   background: #10142666;
   backdrop-filter: blur(5px);
+}
+.nm-popup,
+.drawer {
+  background: var(--background);
+  color: var(--foreground);
+  gap: 0;
 }
 .nm-popup {
   margin: auto;
@@ -587,6 +578,12 @@
   margin-top: 22px;
 }
 .drawer {
+  top: 0;
+  left: 0;
+  translate: none;
+  display: block;
+  padding: 0;
+  border-radius: 0 24px 24px 0;
   margin: 0;
   width: min(100%, 288px);
   height: 100dvh;
@@ -654,9 +651,6 @@
   }
   .repo-filter {
     flex: 1 1 165px;
-  }
-  .repo-filter select {
-    flex: 1;
   }
   .repo-pagination {
     padding: 20px;

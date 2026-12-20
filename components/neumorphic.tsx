@@ -1,11 +1,13 @@
 "use client";
+import { Button } from "@/components/ui/button";
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 export function ThemeToggle() {
   return (
-    <button
+    <Button
+      variant="plain"
       type="button"
       className="nm-button nm-circle theme-toggle"
       aria-label="Toggle color theme"
@@ -18,7 +20,7 @@ export function ThemeToggle() {
     >
       <Moon size={19} />
       <Sun size={19} />
-    </button>
+    </Button>
   );
 }
 
