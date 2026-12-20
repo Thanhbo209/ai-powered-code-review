@@ -1,0 +1,41 @@
+# Opt in with docker compose -f docker-compose.yml -f compose.ai.yml up -d --build worker
+services:
+  reviewer:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
+    command:
+      [
+        "--model",
+        "/models/qwen.gguf",
+        "--alias",
+        "qwen-local",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8080",
+        "--ctx-size",
+        "8192",
+        "--parallel",
+        "1",
+        "--threads",
+        "3",
+        "--no-webui",
+        "--log-disable",
+      ]
+    networks: [inference]
+    volumes:
+      - ./.models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  worker:
+    environment:
+      REVIEW_AI: local
+    networks: [default, inference]
+    depends_on:
+      reviewer:
+        condition: service_healthy
+networks:
+  inference:
+    internal: true
