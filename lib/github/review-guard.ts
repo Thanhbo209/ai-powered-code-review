@@ -31,7 +31,11 @@ export async function withCurrentHead(
   const repo = row.repository;
   const eligible = {
     ...owned,
-    pullRequest: { state: "OPEN" as const, headSha: row.headSha },
+    pullRequest: {
+      state: "OPEN" as const,
+      headSha: row.headSha,
+      baseSha: row.pullRequest.baseSha,
+    },
     repository: {
       accessible: true,
       reviewEnabled: true,
@@ -47,6 +51,7 @@ export async function withCurrentHead(
     pullRequestId: row.pullRequest.githubPullRequestId,
     number: row.pullRequest.number,
     headSha: row.headSha,
+    baseSha: row.pullRequest.baseSha,
   };
   const canRun = () =>
     prisma.review.findFirst({ where: eligible, select: { id: true } });
