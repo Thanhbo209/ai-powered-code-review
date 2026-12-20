@@ -9,6 +9,7 @@ export async function claimPendingReview(reviewId: string) {
     where: {
       id: reviewId,
       status: "PENDING",
+      OR: [{ jobStatus: null }, { jobStatus: "COMPLETED" }],
       repository: { accessible: true, reviewEnabled: true, installation: { active: true } },
     },
     data: { status: "PROCESSING" },

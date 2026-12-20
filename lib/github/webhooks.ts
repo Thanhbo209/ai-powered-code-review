@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { prisma } from "../prisma";
 import { disableInstallation, syncInstallation } from "./installations";
+import { receivePullRequest } from "./receive-pull-request";
 
 const id = z.number().int().positive();
 const eventSchema = z.object({
@@ -14,6 +15,7 @@ const eventSchema = z.object({
 });
 
 export async function processDelivery(deliveryId: string, eventType: string, payload: unknown) {
+  if (eventType === "pull_request") return receivePullRequest(deliveryId, payload);
   const parsed = eventSchema.safeParse(payload);
   if (!parsed.success) return Response.json({ error: "INVALID_PAYLOAD" }, { status: 400 });
   const event = parsed.data;
