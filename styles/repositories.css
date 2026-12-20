@@ -300,8 +300,119 @@
 .repository-groups > :is(.connect, .repo-list) + * {
   border-top: 1px solid #94a3b855;
 }
+.repository-summary {
+  display: grid;
+  gap: 26px;
+  min-width: 0;
+}
+.activity,
 .coverage {
   padding: 28px;
+}
+.activity {
+  min-width: 0;
+}
+.activity-filters {
+  display: flex;
+  padding: 5px;
+  margin: 20px 0 6px;
+  border-radius: 16px;
+}
+.activity-filters button {
+  cursor: pointer;
+  flex: 1;
+  font-size: 13px;
+  padding: 8px 2px;
+  color: var(--secondary-text);
+  border-radius: 12px;
+}
+.activity-filters [aria-pressed="true"] {
+  background: var(--background);
+  color: var(--violet);
+  box-shadow:
+    2px 2px 5px var(--shadow),
+    -2px -2px 5px var(--highlight);
+  font-weight: 600;
+}
+.activity-feed {
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 0 6px;
+}
+@media (width > 1120px) {
+  .repository-panels {
+    align-items: stretch;
+  }
+  .repository-summary {
+    grid-template-rows: auto 1fr;
+  }
+  .activity {
+    display: grid;
+    grid-template-rows: auto auto minmax(10rem, 1fr);
+  }
+  .activity-feed {
+    /* Let the repository list set the row height, regardless of event count. */
+    contain: size;
+    max-height: none;
+  }
+  .repository-groups {
+    display: flex;
+    flex-direction: column;
+  }
+  .repo-pagination {
+    margin-top: auto;
+  }
+}
+.activity-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 18px 0;
+  overflow-wrap: anywhere;
+}
+.activity-item + .activity-item {
+  border-top: 1px solid #94a3b855;
+}
+.activity-item > svg {
+  color: var(--violet);
+  margin-top: 2px;
+}
+.activity-item a {
+  color: var(--violet);
+  font-weight: 600;
+}
+.activity-item a:hover {
+  text-decoration: underline;
+}
+.activity-item a svg {
+  display: inline;
+}
+.activity-item p {
+  margin-top: 5px;
+}
+.activity-meta,
+.activity > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 10px 0;
+  color: var(--secondary-text);
+  font-size: 12px;
+}
+.activity-state {
+  display: inline-block;
+  color: var(--violet);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.activity-state:is([data-state="PENDING"], [data-state="FAILED"]) {
+  color: var(--amber);
+}
+.activity-state:is([data-state="COMPLETED"], [data-state="PROCESSED"]) {
+  color: var(--green);
 }
 .coverage h2 {
   margin-bottom: 22px;
@@ -356,8 +467,13 @@
   .repository-panels {
     grid-template-columns: minmax(0, 1fr);
   }
-  .coverage {
+  .repository-summary {
     grid-row: 1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+    align-items: start;
+  }
+  .activity,
+  .coverage {
     padding: 22px;
   }
 }

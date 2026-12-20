@@ -6,6 +6,7 @@ import { repositoryDashboard, toggleReview } from "../lib/github/repositories";
 import { processDelivery } from "../lib/github/webhooks";
 import { claimPendingReview } from "../lib/dal/reviews";
 import { getWorkspaceRepository } from "../lib/dal/workspaces";
+import { workspaceActivity } from "../lib/dal/activity";
 
 vi.mock("server-only", () => ({}));
 const state = vi.hoisted(() => ({
@@ -69,16 +70,29 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
         repositoryId: repo.id, pullRequestId: pr.id, headSha: pr.headSha, configurationRevision: 1,
       } });
       const event = { installation: { id: Number(externalId) }, sender: { id: 72 } };
+      await tx.webhookEvent.create({data:{
+        deliveryId: crypto.randomUUID(),eventType:"pull_request",action:"opened",status:"PROCESSED",
+        payload:{...event,repository:{id:Number(githubRepositoryId)},pull_request:{id:Number(githubRepositoryId),head:{sha:pr.headSha}}},
+      }});
+      const activity = () => workspaceActivity(user.id, a.id, [repo.id]);
+      expect(await activity()).toMatchObject({
+        recent: [{action:"opened",number:1,review:"PENDING"}],
+        pending: [{number:1,review:"PENDING"}],
+      });
+      expect(await workspaceActivity(user.id,b.id,[repo.id])).toEqual({recent:[],pending:[]});
+      expect(await workspaceActivity(user.id,a.id,[])).toEqual({recent:[],pending:[]});
       const removal = { ...event, action: "removed", repositories_removed: [{ id: Number(githubRepositoryId) }] };
       const deliveryId = crypto.randomUUID();
       const deliver = () => processDelivery(deliveryId, "installation_repositories", removal);
       expect(await (await deliver()).json()).toEqual({ status: "processed" });
       expect(await (await deliver()).json()).toEqual({ status: "duplicate" });
+      expect(await activity()).toEqual({recent:[],pending:[]});
       expect(await claimPendingReview(queued.id)).toBe(false);
       await processDelivery(crypto.randomUUID(), "installation_repositories", { ...event, action: "added" });
       expect(await claimPendingReview(queued.id)).toBe(false);
       await toggleReview(session, a.id, repo.id, true);
       expect(await claimPendingReview(queued.id)).toBe(true);
+      expect((await activity()).pending).toHaveLength(0);
       expect(await claimPendingReview(queued.id)).toBe(false);
       await processDelivery(crypto.randomUUID(), "installation", { ...event, action: "suspend" });
       await expect(getWorkspaceRepository(session, a.id, repo.id)).rejects.toMatchObject({ status: 404 });

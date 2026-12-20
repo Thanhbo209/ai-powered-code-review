@@ -29,6 +29,7 @@ import { Overview, ReviewCoverage } from "./overview";
 import { repositoryPage } from "./repository-page";
 
 type Props = {
+  activity: React.ReactNode;
   failures: React.ReactNode;
   username: string;
   avatarUrl: string | null;
@@ -60,6 +61,7 @@ const notices = new Map([
 ]);
 
 export function RepositoryDashboard({
+  activity,
   failures,
   username,
   avatarUrl,
@@ -376,7 +378,10 @@ export function RepositoryDashboard({
                   </nav>
                 )}
               </section>
-              <ReviewCoverage repos={repos} />
+              <div className="repository-summary">
+                <ReviewCoverage repos={repos} />
+                {activity}
+              </div>
             </div>
           </>
         )}
