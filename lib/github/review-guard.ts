@@ -2,20 +2,33 @@ import "server-only";
 import { prisma } from "../prisma";
 import { isCurrentPull, type ReviewTarget } from "./client";
 import type { analyze } from "../review-engine/chunks";
+import type { BugFinding } from "../review-engine/finding-schema";
+type Coverage = ReturnType<typeof analyze>["coverage"];
 
 export type ReviewCheck = (
   target: ReviewTarget,
   signal: AbortSignal,
-) => Promise<boolean | ReturnType<typeof analyze>["coverage"]>;
+  renew?: () => Promise<void>,
+) => Promise<
+  | boolean
+  | Coverage
+  | {
+      coverage: Coverage;
+      findings: BugFinding[];
+      model: string;
+      summary: string;
+    }
+>;
 
 // Check the GitHub state AND the local lease again after network I/O.
 // A publisher must pin its GitHub commit_id to the supplied headSha.
 export async function withCurrentHead(
   id: string,
   stage:
-    { jobLease: string } | { publish: (target: ReviewTarget) => Promise<void> },
+    | { jobLease: string; leaseMs?: number }
+    | { publish: (target: ReviewTarget) => Promise<void> },
   check: ReviewCheck = isCurrentPull,
-  timeoutMs = 20000,
+  timeoutMs: number | null = 20000,
 ) {
   const owned =
     "publish" in stage
@@ -62,9 +75,20 @@ export async function withCurrentHead(
   const canRun = () =>
     prisma.review.findFirst({ where: eligible, select: { id: true } });
   if (await canRun()) {
-    const signal = AbortSignal.timeout(timeoutMs);
+    const signal =
+      timeoutMs === null
+        ? new AbortController().signal
+        : AbortSignal.timeout(timeoutMs);
+    const renew = async () => {
+      if (!("jobLease" in stage) || !stage.leaseMs) return;
+      const renewed = await prisma.review.updateMany({
+        where: eligible,
+        data: { dispatchAt: new Date(Date.now() + stage.leaseMs) },
+      });
+      if (!renewed.count) throw Error("Review no longer eligible");
+    };
     const current = await Promise.race([
-      check(target, signal),
+      check(target, signal, renew),
       new Promise<never>((_, reject) =>
         signal.addEventListener("abort", () => reject(signal.reason), {
           once: true,
@@ -74,16 +98,42 @@ export async function withCurrentHead(
     if (current && (await canRun())) {
       if ("publish" in stage) await stage.publish(target);
       else {
-        const done = await prisma.review.updateMany({
-          where: eligible,
-          data: {
-            jobStatus: "COMPLETED",
-            jobLease: null,
-            errorMessage: null,
-            ...(typeof current === "object" && { diffCoverage: current }),
-          },
+        const report =
+          typeof current === "object" && "findings" in current ? current : null;
+        return prisma.$transaction(async (tx) => {
+          const done = await tx.review.updateMany({
+            where: eligible,
+            data: {
+              jobStatus: "COMPLETED",
+              jobLease: null,
+              errorMessage: null,
+              ...(typeof current === "object" && {
+                diffCoverage:
+                  "coverage" in current ? current.coverage : current,
+              }),
+              ...(report && {
+                status: "COMPLETED" as const,
+                completedAt: new Date(),
+                summary: report.summary,
+                model: report.model,
+              }),
+            },
+          });
+          if (!done.count) return false;
+          if (report) {
+            await tx.finding.deleteMany({ where: { reviewId: id } });
+            if (report.findings.length)
+              await tx.finding.createMany({
+                data: report.findings.map(({ path, explanation, ...f }) => ({
+                  ...f,
+                  filePath: path,
+                  description: explanation,
+                  reviewId: id,
+                })),
+              });
+          }
+          return true;
         });
-        return done.count === 1;
       }
       return true;
     }

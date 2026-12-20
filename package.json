@@ -13,12 +13,14 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.109",
     "@base-ui/react": "^1.9.0",
     "@octokit/auth-app": "^8.3.1",
     "@octokit/rest": "^22.0.1",
     "@octokit/webhooks-methods": "^6.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "ai": "^7.1.15",
     "bullmq": "^6.7.16",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

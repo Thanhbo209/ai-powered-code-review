@@ -111,11 +111,14 @@ export async function receivePullRequest(deliveryId: string, payload: unknown) {
         ...key,
         status:
           current && current.baseSha !== pr.base.sha
-            ? { in: ["SUPERSEDED", "PENDING", "PROCESSING"] }
+            ? { in: ["SUPERSEDED", "PENDING", "PROCESSING", "COMPLETED"] }
             : "SUPERSEDED",
       },
       data: {
         diffCoverage: Prisma.DbNull,
+        summary: null,
+        model: null,
+        completedAt: null,
         status: "PENDING",
         jobStatus: "QUEUED",
         jobLease: null,
@@ -124,6 +127,9 @@ export async function receivePullRequest(deliveryId: string, payload: unknown) {
         errorMessage: null,
       },
     });
+    if (resumed.count) {
+      await tx.finding.deleteMany({ where: { review: key } });
+    }
     return resumed.count ? "queued" : "duplicate";
   });
   return Response.json({ status }, { status: status === "queued" ? 202 : 200 });

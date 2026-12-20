@@ -49,3 +49,4 @@ next-env.d.ts
 
 # Windows junctions to the tracked Prisma skills in .agents/skills
 /.claude/skills/prisma-*/
+/.models/
