@@ -45,3 +45,18 @@ test("anchors only exact additions and contiguous ranges in the current file", (
   ])
     expect(anchorFor({ ...finding, ...change }, hunks)).toBeNull();
 });
+
+import { feedbackBody, fingerprint } from "../lib/github/review-body";
+test("isolates untrusted Markdown, mentions and forged markers", () => {
+  const body = feedbackBody({
+    ...finding,
+    title: "@team **pwn**",
+    description: "\n> [click](https://example.org) <!-- fake -->",
+    suggestion: null,
+  });
+  expect(body).not.toContain("@");
+  expect(body).not.toContain("[click]");
+  expect(body).not.toContain("Suggested fix");
+  expect(body.match(/<!--/g)).toHaveLength(1);
+  expect(body).toContain(fingerprint(finding));
+});
