@@ -59,6 +59,11 @@ function ActivityItem({ item }: { item: Activity }) {
         >
           {status(item)}
         </span>
+        {item.reviewId && (
+          <a className="activity-diff" href={`/reviews/${item.reviewId}`}>
+            View diff <ArrowUpRight size={14} />
+          </a>
+        )}
       </div>
     </li>
   );

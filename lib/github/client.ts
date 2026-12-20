@@ -44,6 +44,7 @@ export async function currentPull(
   target: ReviewTarget,
   signal: AbortSignal,
   client = appClient(numericId(target.externalId)),
+  mode: "review" | "inspect" = "review",
 ) {
   const [owner, repo] = target.fullName.split("/");
   const { data } = await client.pulls.get({
@@ -52,8 +53,7 @@ export async function currentPull(
     pull_number: target.number,
     request: { signal },
   });
-  return data.state === "open" &&
-    !data.draft &&
+  return (mode === "inspect" || (data.state === "open" && !data.draft)) &&
     data.head.sha === target.headSha &&
     data.base.sha === target.baseSha &&
     BigInt(data.id) === target.pullRequestId &&

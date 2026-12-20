@@ -2,6 +2,7 @@ import "server-only";
 import { appClient, currentPull, numericId, type ReviewTarget } from "./client";
 
 export type ChangedFile = {
+  sha?: string | null;
   filename: string;
   previous_filename?: string;
   status: string;
@@ -11,6 +12,7 @@ export type ChangedFile = {
   omitted?: "too-large";
 };
 export type Snapshot = {
+  metadata?: Record<string, string | number | null>;
   baseSha: string;
   headSha: string;
   totalFiles: number;
@@ -22,8 +24,9 @@ export async function fetchSnapshot(
   target: ReviewTarget,
   signal: AbortSignal,
   client = appClient(numericId(target.externalId)),
+  mode: "review" | "inspect" = "review",
 ): Promise<Snapshot | null> {
-  const start = await currentPull(target, signal, client);
+  const start = await currentPull(target, signal, client, mode);
   if (!start) return null;
   const [owner, repo] = target.fullName.split("/");
   const files: ChangedFile[] = [];
@@ -41,6 +44,7 @@ export async function fetchSnapshot(
       request: { signal },
     });
     for (const {
+      sha,
       filename,
       previous_filename,
       status,
@@ -54,6 +58,7 @@ export async function fetchSnapshot(
       const omit = bytes > Math.min(remaining, 200_000);
       if (!omit) remaining -= bytes;
       files.push({
+        sha,
         filename,
         previous_filename,
         status,
@@ -64,9 +69,34 @@ export async function fetchSnapshot(
     }
     if (data.length < 100) break;
   }
-  const end = await currentPull(target, signal, client);
+  const end = await currentPull(target, signal, client, mode);
   if (!end || end.changed_files !== start.changed_files) return null;
   return {
+    metadata:
+      mode === "inspect"
+        ? {
+            Author: end.user?.login,
+            State: end.merged ? "Merged" : end.draft ? "Draft" : end.state,
+            "Head branch": end.head.label,
+            "Base branch": end.base.label,
+            Commits: end.commits,
+            Additions: end.additions,
+            Deletions: end.deletions,
+            Comments: end.comments,
+            "Review comments": end.review_comments,
+            Opened: end.created_at,
+            Updated: end.updated_at,
+            Closed: end.closed_at,
+            Merged: end.merged_at,
+            "Merged by": end.merged_by?.login ?? null,
+            Labels: end.labels.map((l) => l.name).join(", "),
+            Assignees: end.assignees?.map((u) => u.login).join(", ") ?? null,
+            "Requested reviewers":
+              end.requested_reviewers?.map((u) => u.login).join(", ") ?? null,
+            Milestone: end.milestone?.title ?? null,
+            Description: end.body,
+          }
+        : undefined,
     baseSha: target.baseSha,
     headSha: target.headSha,
     totalFiles: start.changed_files,

@@ -7,6 +7,9 @@ import { processDelivery } from "../lib/github/webhooks";
 import { claimPendingReview } from "../lib/dal/reviews";
 import { getWorkspaceRepository } from "../lib/dal/workspaces";
 import { workspaceActivity } from "../lib/dal/activity";
+import { reviewDetail } from "../lib/dal/review-detail";
+import { fetchSnapshot } from "../lib/github/pull-requests";
+vi.mock("../lib/github/pull-requests", () => ({ fetchSnapshot: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 const state = vi.hoisted(() => ({
@@ -76,17 +79,31 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       }});
       const activity = () => workspaceActivity(user.id, a.id, [repo.id]);
       expect(await activity()).toMatchObject({
-        recent: [{action:"opened",number:1,review:"PENDING"}],
-        pending: [{number:1,review:"PENDING"}],
+        recent: [{reviewId:queued.id,action:"opened",number:1,review:"PENDING"}],
+        pending: [{reviewId:queued.id,number:1,review:"PENDING"}],
       });
       expect(await workspaceActivity(user.id,b.id,[repo.id])).toEqual({recent:[],pending:[]});
       expect(await workspaceActivity(user.id,a.id,[])).toEqual({recent:[],pending:[]});
+      expect(await reviewDetail({...session,userId:crypto.randomUUID()},queued.id)).toBeNull();
+      state.ids.mockResolvedValueOnce([]);
+      expect(await reviewDetail(session,queued.id)).toBeNull();
+      expect(fetchSnapshot).not.toHaveBeenCalled();
+      vi.mocked(fetchSnapshot).mockResolvedValueOnce({
+        baseSha:pr.baseSha,headSha:pr.headSha,totalFiles:2,files:[
+          {filename:"src/main.ts",status:"added",additions:1,deletions:0,patch:"@@ -0,0 +1 @@\n+hello"},
+          {filename:"yarn.lock",status:"added",additions:1,deletions:0,patch:"@@ -0,0 +1 @@\n+excluded-content"},
+        ],
+      });
+      const detail = await reviewDetail(session,queued.id);
+      expect(detail?.diff?.coverage).toMatchObject({partial:true,includedFiles:1});
+      expect(JSON.stringify(detail)).not.toContain("excluded-content");
       const removal = { ...event, action: "removed", repositories_removed: [{ id: Number(githubRepositoryId) }] };
       const deliveryId = crypto.randomUUID();
       const deliver = () => processDelivery(deliveryId, "installation_repositories", removal);
       expect(await (await deliver()).json()).toEqual({ status: "processed" });
       expect(await (await deliver()).json()).toEqual({ status: "duplicate" });
       expect(await activity()).toEqual({recent:[],pending:[]});
+      expect(await reviewDetail(session,queued.id)).toBeNull();
       expect(await claimPendingReview(queued.id)).toBe(false);
       await processDelivery(crypto.randomUUID(), "installation_repositories", { ...event, action: "added" });
       expect(await claimPendingReview(queued.id)).toBe(false);
