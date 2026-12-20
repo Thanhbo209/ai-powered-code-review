@@ -6,6 +6,7 @@ import Image from "next/image";
 import {
   Bell,
   BookMarked,
+  GitPullRequest,
   Boxes,
   ChevronRight,
   ChevronLeft,
@@ -130,6 +131,12 @@ export function RepositoryDashboard({
           <BookMarked size={19} />
           Repositories
         </a>
+        {id && (
+          <a href={"/reviews?workspace=" + id} className="nm-nav nm-button">
+            <GitPullRequest size={19} />
+            Reviews
+          </a>
+        )}
       </nav>
       <nav aria-label="Workspaces">
         <h2>Workspaces</h2>

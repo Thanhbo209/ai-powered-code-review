@@ -130,6 +130,7 @@ export async function withCurrentHead(
                 summary: report.summary,
                 model: report.model,
                 ...(env.GITHUB_PUBLISH_REVIEWS &&
+                  !row.githubReviewId &&
                   report.findings.length > 0 && {
                     publishStatus: "PENDING" as const,
                     publishAfter: new Date(),
@@ -139,20 +140,31 @@ export async function withCurrentHead(
           });
           if (!done.count) return false;
           if (report) {
+            const previous = await tx.finding.findMany({
+              where: { reviewId: id },
+              select: { fingerprint: true, githubCommentId: true },
+            });
+            const links = new Map(
+              previous.map((f) => [f.fingerprint, f.githubCommentId]),
+            );
             await tx.finding.deleteMany({ where: { reviewId: id } });
             if (report.findings.length)
               await tx.finding.createMany({
-                data: report.findings.map(({ path, explanation, ...f }) => ({
-                  ...f,
-                  filePath: path,
-                  description: explanation,
-                  fingerprint: fingerprint({
+                data: report.findings.map(({ path, explanation, ...f }) => {
+                  const fp = fingerprint({
                     ...f,
                     filePath: path,
                     description: explanation,
-                  }),
-                  reviewId: id,
-                })),
+                  });
+                  return {
+                    ...f,
+                    filePath: path,
+                    description: explanation,
+                    fingerprint: fp,
+                    githubCommentId: links.get(fp),
+                    reviewId: id,
+                  };
+                }),
               });
           }
           return true;

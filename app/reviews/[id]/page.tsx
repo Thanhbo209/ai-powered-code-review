@@ -1,3 +1,9 @@
+import { SummaryPanel } from "@/components/reviews/summary";
+import { ReviewFilters } from "@/components/reviews/filters";
+import { filters } from "@/lib/dal/review-history";
+import { fileLink } from "@/lib/review-engine/status";
+import { rerunReview } from "@/actions/reviews";
+import "@/styles/reviews.css";
 import { ReviewOverview } from "@/components/reviews/review-overview";
 import { Suspense } from "react";
 import { io } from "next/cache";
@@ -15,8 +21,11 @@ import { requireSession } from "@/lib/auth/session";
 import { reviewDetail } from "@/lib/dal/review-detail";
 import "@/styles/diff.css";
 
-type Props = { params: Promise<{ id: string }> };
-async function Detail({ params }: Props) {
+type Props = {
+  searchParams: Promise<Record<string, string | undefined>>;
+  params: Promise<{ id: string }>;
+};
+async function Detail({ params, searchParams }: Props) {
   await io();
   const viewer = await requireSession();
   const { id } = await params;
@@ -32,13 +41,20 @@ async function Detail({ params }: Props) {
     diff,
     unavailable,
   } = data;
+  const query = await searchParams;
+  const { severity, category } = filters.parse(query);
+  const findings = data.findings.filter(
+    (f) =>
+      (!severity || f.severity === severity) &&
+      (!category || f.category === category),
+  );
   const github = "https://github.com/" + repo + "/pull/" + number;
   return (
     <main className="diff-page">
       <nav className="nm-between">
-        <a href={"/repositories?workspace=" + workspaceId} className="nm-row">
+        <a href={"/reviews?workspace=" + workspaceId} className="nm-row">
           <ArrowLeft size={18} />
-          Repositories
+          Reviews
         </a>
         <div className="nm-row">
           {diff && (
@@ -57,6 +73,15 @@ async function Detail({ params }: Props) {
           </a>
         </div>
       </nav>
+      {query.notice === "queued" && data.state === "QUEUED" && (
+        <p role="status">Re-review queued.</p>
+      )}
+      {query.notice === "unavailable" && (
+        <p role="alert" className="diff-warning">
+          Unable to queue a review. Check access, repository settings and the
+          current PR revision.
+        </p>
+      )}
       <section className="nm-flat diff-summary">
         <div className="nm-row diff-repo">
           <GitPullRequest size={19} />
@@ -68,19 +93,39 @@ async function Detail({ params }: Props) {
             className="activity-state"
             data-state={details["Review status"]}
           >
-            {details["Review status"].toLowerCase()} review
+            {data.state.toLowerCase()} · {data.elapsed}
           </span>
           <span className="nm-row">
             <GitCommitHorizontal size={17} />
             <code>
               {details["Base SHA"]?.slice(0, 8)} →{" "}
-              {details["Head SHA"].slice(0, 8)}
+              <a
+                className="underline"
+                href={
+                  "https://github.com/" +
+                  repo +
+                  "/commit/" +
+                  details["Head SHA"]
+                }
+              >
+                {details["Head SHA"].slice(0, 8)}
+              </a>
             </code>
           </span>
           {details["Worker status"] && (
             <span>Worker · {details["Worker status"].toLowerCase()}</span>
           )}
         </div>
+        {data.canRerun && (
+          <form action={rerunReview.bind(null, id)}>
+            <button className="nm-button">Re-review commit</button>
+          </form>
+        )}
+        {details.Error && (
+          <p role="alert" className="diff-warning">
+            {details.Error}
+          </p>
+        )}
         <ReviewOverview details={details} />
         {saved && (
           <details open={!diff}>
@@ -100,7 +145,8 @@ async function Detail({ params }: Props) {
           </details>
         )}
       </section>
-      {details.Model && (
+      {data.changeSummary && <SummaryPanel summary={data.changeSummary} />}
+      {(details.Model || data.findings.length > 0) && (
         <section className="nm-flat">
           <h2>Potential bugs · {data.findings.length}</h2>
           {details.Publication && (
@@ -152,14 +198,43 @@ async function Detail({ params }: Props) {
               ))}
             </details>
           )}
-          {data.findings.map((f) => (
+          {data.findings.length > 0 && (
+            <ReviewFilters
+              severity={severity}
+              category={category}
+              reset={"/reviews/" + id}
+            />
+          )}
+          {!findings.length && (
+            <p>
+              {data.findings.length
+                ? "No findings match these filters."
+                : "No validated findings for this review."}
+            </p>
+          )}
+          {findings.map((f) => (
             <details key={f.id} open>
               <summary>
                 <ChevronDown size={16} />
                 {f.severity} · {f.title}
               </summary>
               <p>
-                {f.category} · {f.filePath} · Line {f.startLine}{" "}
+                {f.category} ·{" "}
+                <a
+                  className="underline"
+                  href={fileLink(
+                    repo,
+                    details["Head SHA"],
+                    f.filePath,
+                    f.startLine,
+                    f.endLine,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {f.filePath}
+                  {f.startLine && " · Line " + f.startLine}
+                </a>{" "}
                 {f.confidence !== null &&
                   " · Heuristic confidence " +
                     Math.round(f.confidence * 100) +
@@ -179,9 +254,8 @@ async function Detail({ params }: Props) {
                   View inline comment
                 </a>
               ) : (
-                details.Publication === "PUBLISHED" && (
-                  <p>Included in the GitHub review summary.</p>
-                )
+                details.Publication === "PUBLISHED" &&
+                !data.repeated && <p>Included in the GitHub review summary.</p>
               )}
               <p>
                 <strong>Suggested fix</strong> · {f.suggestion}

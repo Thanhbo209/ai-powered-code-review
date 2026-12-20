@@ -7,6 +7,9 @@ import { fetchSnapshot, type Snapshot } from "../github/pull-requests";
 import { analyze } from "../review-engine/chunks";
 import { parsePatch, type Hunk } from "../review-engine/diff";
 import { env } from "../env";
+import { summarize, summarySchema } from "../review-engine/summary";
+import { elapsed, reviewState } from "../review-engine/status";
+import { managers } from "../github/installations";
 
 export function displayDiff(snapshot: Snapshot) {
   const { coverage, chunks } = analyze(snapshot, env.REVIEW_IGNORE_PATHS);
@@ -117,22 +120,47 @@ export async function reviewDetail(
       unavailable = "GitHub could not load this diff. Refresh to retry.";
     }
   }
-  if (
-    !(await prisma.repository.findFirst({
-      where: { ...access, id: repo.id, installationId: repo.installationId },
-      select: { id: true },
-    }))
-  )
-    return null;
+  const allowedRepo = await prisma.repository.findFirst({
+    where: { ...access, id: repo.id, installationId: repo.installationId },
+    select: { id: true },
+  });
+  if (!allowedRepo) return null;
+  const membership = await prisma.membership.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId: viewer.userId } },
+    select: { role: true },
+  });
+  if (!membership) return null;
+  const stored = summarySchema.safeParse(row.changeSummary).data;
+  const diff = snapshot ? displayDiff(snapshot) : null;
+  const changeSummary =
+    stored?.headSha === row.headSha && stored.baseSha === baseSha
+      ? stored
+      : snapshot && diff
+        ? summarize(snapshot, saved ?? diff.coverage)
+        : null;
   return {
     workspaceId,
+    repeated: !!row.requestedAt,
+    changeSummary,
+    state: reviewState(row),
+    elapsed: elapsed(row),
+    canRerun:
+      managers.some((r) => r === membership.role) &&
+      repo.reviewEnabled &&
+      repo.configurationRevision === row.configurationRevision &&
+      pr.headSha === row.headSha &&
+      pr.state === "OPEN" &&
+      ["FAILED", "COMPLETED"].includes(row.status) &&
+      !["SENDING", "PENDING", "UNCERTAIN"].includes(row.publishStatus ?? "") &&
+      !!snapshot &&
+      snapshot.metadata?.State === "open",
     findings: row.findings,
     repo: repo.fullName,
     number: pr.number,
     title: pr.title,
     saved,
     unavailable,
-    diff: snapshot ? displayDiff(snapshot) : null,
+    diff,
     details: {
       ...snapshot?.metadata,
       "Base SHA": baseSha,
