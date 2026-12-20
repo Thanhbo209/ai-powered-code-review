@@ -9,7 +9,7 @@ import type { Session } from "../auth/session";
 
 const options = { log: githubLogger, request: { timeout: 10000 } };
 
-function appClient(installationId?: number) {
+export function appClient(installationId?: number) {
   const config = appConfig.parse(process.env);
   return new Octokit({
     ...options,
@@ -37,16 +37,33 @@ export type ReviewTarget = {
   pullRequestId: bigint;
   number: number;
   headSha: string;
+  baseSha: string;
 };
 
-export async function isCurrentPull(target: ReviewTarget, signal: AbortSignal) {
+export async function currentPull(
+  target: ReviewTarget,
+  signal: AbortSignal,
+  client = appClient(numericId(target.externalId)),
+  mode: "review" | "inspect" = "review",
+) {
   const [owner, repo] = target.fullName.split("/");
-  const client = appClient(numericId(target.externalId));
   const { data } = await client.pulls.get({
-    owner, repo, pull_number: target.number, request: { signal },
+    owner,
+    repo,
+    pull_number: target.number,
+    request: { signal },
   });
-  return data.state === "open" && !data.draft && data.head.sha === target.headSha &&
-    BigInt(data.id) === target.pullRequestId && BigInt(data.base.repo.id) === target.repositoryId;
+  return (mode === "inspect" || (data.state === "open" && !data.draft)) &&
+    data.head.sha === target.headSha &&
+    data.base.sha === target.baseSha &&
+    BigInt(data.id) === target.pullRequestId &&
+    BigInt(data.base.repo.id) === target.repositoryId
+    ? data
+    : null;
+}
+
+export async function isCurrentPull(target: ReviewTarget, signal: AbortSignal) {
+  return Boolean(await currentPull(target, signal));
 }
 
 export async function userInstallations(session: Session) {

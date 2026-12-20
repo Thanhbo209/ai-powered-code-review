@@ -1,6 +1,7 @@
 import "server-only";
 import { ZodError } from "zod";
 import { prisma } from "../prisma";
+import { Prisma } from "../generated/prisma/client";
 import { eligibleRepository, parsePullRequest } from "./pull-request-event";
 
 export async function receivePullRequest(deliveryId: string, payload: unknown) {
@@ -106,8 +107,15 @@ export async function receivePullRequest(deliveryId: string, payload: unknown) {
     if (created.count) return "queued";
     // A force-push or reopening can make a previously superseded revision current again.
     const resumed = await tx.review.updateMany({
-      where: { ...key, status: "SUPERSEDED" },
+      where: {
+        ...key,
+        status:
+          current && current.baseSha !== pr.base.sha
+            ? { in: ["SUPERSEDED", "PENDING", "PROCESSING"] }
+            : "SUPERSEDED",
+      },
       data: {
+        diffCoverage: Prisma.DbNull,
         status: "PENDING",
         jobStatus: "QUEUED",
         jobLease: null,

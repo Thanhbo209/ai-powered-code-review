@@ -381,6 +381,11 @@
   color: var(--violet);
   font-weight: 600;
 }
+.activity-item .activity-diff {
+  display: inline-block;
+  margin-left: 12px;
+  font-size: 13px;
+}
 .activity-item a:hover {
   text-decoration: underline;
 }

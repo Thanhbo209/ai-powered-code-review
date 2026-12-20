@@ -8,6 +8,7 @@ import type {
 } from "../generated/prisma/client";
 
 export type Activity = {
+  reviewId: string | null;
   id: string;
   kind: string;
   action: string | null;
@@ -41,7 +42,7 @@ export async function workspaceActivity(
     prisma.$queryRaw<Activity[]>`
       WITH allowed AS (${allowed}),
       accounts AS (SELECT DISTINCT external_id, account_login FROM allowed)
-      SELECT e.id, e.event_type AS kind, e.action, e.received_at AT TIME ZONE 'UTC' AS "at",
+      SELECT e.id, v.id AS "reviewId", e.event_type AS kind, e.action, e.received_at AT TIME ZONE 'UTC' AS "at",
         COALESCE(r.full_name, a.account_login, 'GitHub App') AS name,
         p.number, p.title, e.payload #>> '{pull_request,head,sha}' AS sha,
         e.status::text AS delivery, v.status::text AS review, v.job_status::text AS job
@@ -52,7 +53,7 @@ export async function workspaceActivity(
       LEFT JOIN pull_requests p ON p.repository_id = r.id
         AND p.github_pull_request_id::text = e.payload #>> '{pull_request,id}'
       LEFT JOIN LATERAL (
-        SELECT status, job_status FROM reviews
+        SELECT id, status, job_status FROM reviews
         WHERE pull_request_id = p.id AND repository_id = r.id
           AND head_sha = e.payload #>> '{pull_request,head,sha}'
         ORDER BY configuration_revision DESC LIMIT 1
@@ -63,7 +64,7 @@ export async function workspaceActivity(
     `,
     prisma.$queryRaw<Activity[]>`
       WITH allowed AS (${allowed})
-      SELECT v.id, 'pull_request' AS kind, NULL AS action, v.created_at AT TIME ZONE 'UTC' AS "at",
+      SELECT v.id, v.id AS "reviewId", 'pull_request' AS kind, NULL AS action, v.created_at AT TIME ZONE 'UTC' AS "at",
         r.full_name AS name, p.number, p.title, v.head_sha AS sha, NULL AS delivery,
         v.status::text AS review, v.job_status::text AS job
       FROM allowed r

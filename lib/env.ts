@@ -1,6 +1,15 @@
 import { z } from "zod";
 
 const envSchema = z.object({
+  REVIEW_IGNORE_PATHS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((path) => path.trim())
+        .filter(Boolean),
+    ),
   DATABASE_URL: z
     .url({
       protocol: /^postgres(ql)?$/,

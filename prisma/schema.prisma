@@ -130,6 +130,7 @@ model Review {
   configurationRevision Int          @map("configuration_revision")
   status                ReviewStatus @default(PENDING)
   jobStatus             ReviewJobStatus? @map("job_status")
+  diffCoverage          Json? @map("diff_coverage")
   jobAttempts           Int @default(0) @map("job_attempts")
   jobLease              String? @map("job_lease") @db.Uuid
   dispatchAt            DateTime @default(now()) @map("dispatch_at") @db.Timestamptz(3)

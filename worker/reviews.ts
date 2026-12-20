@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../lib/prisma";
-import { isCurrentPull } from "../lib/github/client";
-import { withCurrentHead } from "../lib/github/review-guard";
+import { inspectDiff } from "./diff";
+import { withCurrentHead, type ReviewCheck } from "../lib/github/review-guard";
 
 export const leaseMs = 60000;
 export const maxAttempts = 3;
 
 export async function runReview(
   id: string,
-  check = isCurrentPull,
+  check: ReviewCheck = inspectDiff,
   timeoutMs = 20000,
 ) {
   const jobLease = randomUUID();

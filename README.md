@@ -95,3 +95,11 @@ See [GitHub App setup](docs/github-app.md#pull-request-detection) for delivery s
 - Detection moves from QUEUED to RUNNING, then COMPLETED, FAILED or SUPERSEDED. Completed detection leaves the review PENDING for model processing. Newer pushes invalidate older work. A future publisher must call `withCurrentHead` with a publish callback and pin the GitHub commit ID to its supplied head SHA.
 - Workspace owners and admins can expand **Failed PR checks** on the repository dashboard for up to 20 recent failures in accessible repositories. Refresh after a delivery to update the list.
 - Use dedicated PostgreSQL and Redis services for the integration tests. When testing against the local development database, stop the competing worker with `docker compose stop worker` before running `pnpm test`, then restart it with `docker compose start worker`.
+
+## Diff extraction
+
+The worker checks the recorded base and head before and after reading GitHub file pages. It reads up to 3,000 files and retains at most 200,000 patch bytes per file and 2,000,000 per PR. Set `REVIEW_IGNORE_PATHS=docs/**,**/*.snap` for optional worker-wide exclusions. Recreate the worker after changing its environment.
+
+`Review.diffCoverage` records the revision pair, file and chunk counts, unlisted file count and per-path skip reasons. Partial coverage includes missing or truncated patches, unsupported files, configured exclusions and changes without right-side additions. Coverage describes extraction only. The worker discards source after analysis.
+
+For model processing, re-fetch the verified snapshot and call `analyze` from `lib/review-engine/chunks.ts`. Each serialized chunk defaults to 8,192 UTF-8 bytes as a conservative token bound for byte-level BPE. Reserve separate space for instructions and output. Use `rightAnchor` on the original fragment and line to validate a proposed GitHub comment.
