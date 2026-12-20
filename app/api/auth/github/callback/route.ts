@@ -10,7 +10,8 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
   const failure = () => NextResponse.redirect(appOrigin() + "/?error=login");
-  if (!code || !state || !verifier || params.get("state") !== state) return failure();
+  if (!code || !state || !verifier || params.get("state") !== state)
+    return failure();
   try {
     const { session, ttl } = await authenticate(code, verifier);
     await startSession(session, ttl);
