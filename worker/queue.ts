@@ -23,7 +23,7 @@ export function reviewWorker(
   return new Worker<{ reviewId: string }>(
     name,
     (job) => runReview(job.data.reviewId, check),
-    { connection, concurrency: 4 },
+    { connection, concurrency: process.env.REVIEW_AI === "local" ? 1 : 4 },
   );
 }
 

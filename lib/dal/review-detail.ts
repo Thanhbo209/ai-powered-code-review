@@ -18,13 +18,11 @@ export function displayDiff(snapshot: Snapshot) {
   chunks.forEach((hunks, i) => {
     const path = hunks[0].path;
     if (!groups.has(path)) groups.set(path, []);
-    groups
-      .get(path)!
-      .push({
-        index: i + 1,
-        hunks,
-        bytes: Buffer.byteLength(JSON.stringify(hunks)),
-      });
+    groups.get(path)!.push({
+      index: i + 1,
+      hunks,
+      bytes: Buffer.byteLength(JSON.stringify(hunks)),
+    });
   });
   const files = snapshot.files.map((file) => {
     const {
@@ -59,7 +57,11 @@ const savedSchema = z.object({
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
 });
 
-export async function reviewDetail(viewer: Session, id: string) {
+export async function reviewDetail(
+  viewer: Session,
+  id: string,
+  includeDiff = true,
+) {
   if (!z.uuid().safeParse(id).success) return null;
   const access = {
     accessible: true,
@@ -71,6 +73,7 @@ export async function reviewDetail(viewer: Session, id: string) {
   const row = await prisma.review.findFirst({
     where: { id, repository: access },
     include: {
+      findings: { orderBy: [{ filePath: "asc" }, { startLine: "asc" }] },
       pullRequest: true,
       repository: { include: { installation: true } },
     },
@@ -86,7 +89,7 @@ export async function reviewDetail(viewer: Session, id: string) {
   let snapshot: Snapshot | null = null;
   let unavailable =
     "This revision no longer matches GitHub. Only saved details are available.";
-  if (baseSha) {
+  if (baseSha && includeDiff) {
     try {
       snapshot = await fetchSnapshot(
         {
@@ -115,6 +118,7 @@ export async function reviewDetail(viewer: Session, id: string) {
     return null;
   return {
     workspaceId,
+    findings: row.findings,
     repo: repo.fullName,
     number: pr.number,
     title: pr.title,

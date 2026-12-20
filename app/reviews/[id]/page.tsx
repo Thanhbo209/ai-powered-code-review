@@ -100,6 +100,36 @@ async function Detail({ params }: Props) {
           </details>
         )}
       </section>
+      {details.Model && (
+        <section className="nm-flat">
+          <h2>Potential bugs · {data.findings.length}</h2>
+          <p>
+            {details.Model} · {details.Summary}
+          </p>
+          {data.findings.map((f) => (
+            <details key={f.id} open>
+              <summary>
+                <ChevronDown size={16} />
+                {f.severity} · {f.title}
+              </summary>
+              <p>
+                {f.category} · {f.filePath} · Line {f.startLine}{" "}
+                {f.confidence !== null &&
+                  " · Heuristic confidence " +
+                    Math.round(f.confidence * 100) +
+                    "%"}
+              </p>
+              <pre className="my-3 overflow-auto rounded-xl bg-black/10 p-3">
+                <code>{f.evidence}</code>
+              </pre>
+              <div>{f.description}</div>
+              <p>
+                <strong>Suggested fix</strong> · {f.suggestion}
+              </p>
+            </details>
+          ))}
+        </section>
+      )}
       {diff ? (
         <DiffExplorer {...diff} key={id} />
       ) : (

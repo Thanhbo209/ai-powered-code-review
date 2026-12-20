@@ -3,13 +3,13 @@ import { prisma } from "../lib/prisma";
 import { inspectDiff } from "./diff";
 import { withCurrentHead, type ReviewCheck } from "../lib/github/review-guard";
 
-export const leaseMs = 60000;
+export const leaseMs = process.env.REVIEW_AI === "local" ? 270000 : 60000;
 export const maxAttempts = 3;
 
 export async function runReview(
   id: string,
   check: ReviewCheck = inspectDiff,
-  timeoutMs = 20000,
+  timeoutMs = process.env.REVIEW_AI === "local" ? 240000 : 20000,
 ) {
   const jobLease = randomUUID();
   const claimed = await prisma.review.updateManyAndReturn({
@@ -43,7 +43,10 @@ export async function runReview(
         jobStatus: terminal ? "FAILED" : "QUEUED",
         jobLease: null,
         dispatchAt: new Date(Date.now() + leaseMs),
-        errorMessage: "PR verification failed",
+        errorMessage:
+          process.env.REVIEW_AI === "local"
+            ? "PR verification or local review failed"
+            : "PR verification failed",
       },
     });
     if (updated.count) throw new Error("PR verification failed");
