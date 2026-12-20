@@ -185,3 +185,66 @@ test("the worker stores coverage without source and invalidates it on a changed 
     await cleanup();
   }
 });
+
+test("stores a local review once and clears stale evidence on a changed base", async () => {
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  const { send, repo, payload, cleanup } = await setupPR();
+  try {
+    await send("local");
+    const read = () =>
+      prisma.review.findFirstOrThrow({
+        where: { repositoryId: repo.id },
+        include: { findings: true },
+      });
+    const id = (await read()).id;
+    const check = vi.fn(async () => ({
+      coverage: {
+        baseSha: payload.pull_request.base.sha,
+        headSha: payload.pull_request.head.sha,
+        totalFiles: 1,
+        includedFiles: 1,
+        partial: false,
+        unlisted: 0,
+        skipped: [],
+        chunkCount: 1,
+      },
+      model: "local",
+      summary: "One issue",
+      findings: [
+        {
+          path: "sample.js",
+          category: "null-handling" as const,
+          severity: "HIGH" as const,
+          title: "Null user",
+          explanation: "Reading name on null throws.",
+          startLine: 2,
+          endLine: 2,
+          evidence: "return user.name;",
+          suggestion: "Guard against null.",
+          confidence: 0.85,
+        },
+      ],
+    }));
+    await runReview(id, check);
+    await runReview(id, check);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(await read()).toMatchObject({
+      status: "COMPLETED",
+      model: "local",
+      findings: [
+        { startLine: 2, evidence: "return user.name;", confidence: 0.85 },
+      ],
+    });
+    await send("local-new-base", {
+      ...payload,
+      pull_request: { ...payload.pull_request, base: { sha: "d".repeat(40) } },
+    });
+    expect(await read()).toMatchObject({
+      jobStatus: "QUEUED",
+      model: null,
+      findings: [],
+    });
+  } finally {
+    await cleanup();
+  }
+});

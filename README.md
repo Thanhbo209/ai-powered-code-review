@@ -103,3 +103,20 @@ The worker checks the recorded base and head before and after reading GitHub fil
 `Review.diffCoverage` records the revision pair, file and chunk counts, unlisted file count and per-path skip reasons. Partial coverage includes missing or truncated patches, unsupported files, configured exclusions and changes without right-side additions. Coverage describes extraction only. The worker discards source after analysis.
 
 For model processing, re-fetch the verified snapshot and call `analyze` from `lib/review-engine/chunks.ts`. Each serialized chunk defaults to 8,192 UTF-8 bytes as a conservative token bound for byte-level BPE. Reserve separate space for instructions and output. Use `rightAnchor` on the original fragment and line to validate a proposed GitHub comment.
+
+## Local bug detection
+
+The base Compose file runs detection and diff coverage only. To enable local inference, run these commands from the project root. Download the model only once. The pinned Qwen2.5-Coder 1.5B Q4_K_M weights take approximately 1.1 GB. The download script verifies the SHA-256 checksum before installing the file.
+
+```sh
+node scripts/download-local-model.mjs
+pnpm exec prisma migrate deploy
+docker compose -f docker-compose.yml -f compose.ai.yml up -d --build worker
+docker compose -f docker-compose.yml -f compose.ai.yml run --rm --no-deps worker node --conditions=react-server --import tsx scripts/check-local-ai.ts
+```
+
+The override sets REVIEW_AI=local on the worker. The Vercel AI SDK calls llama.cpp on a private internal Docker network with no published port. No API keys, hosted model calls, paid fallback or cloud accounts are needed. Running inference uses local CPU, RAM and electricity. Keep using both Compose files when recreating the worker. To disable inference, run `docker compose up -d --no-build worker` and `docker compose -f docker-compose.yml -f compose.ai.yml stop reviewer`.
+
+New eligible PRs run one review at a time with a 60-second per-call timeout. At most three eligible chunks of 5,200 input bytes each are checked per attempt. Sensitive filenames are excluded and suspected credentials are masked on a best-effort basis. Keep secrets out of repositories. The review summary reports skipped chunks separately from diff extraction coverage. Findings include a short evidence line stored in PostgreSQL. Only added lines with matching evidence and a heuristic score of at least 0.65 are accepted. A clean result cannot establish correctness.
+
+View results from Recent activity → View diff or use the authenticated GET /api/reviews/{id} endpoint. Older pending reviews are not automatically replayed. No comments are posted to GitHub.

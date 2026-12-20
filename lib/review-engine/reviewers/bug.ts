@@ -39,7 +39,8 @@ export async function reviewBugs(
         f.confidence < 0.65 ||
         /^(\/\/|#|\/\*|\*)/.test(f.evidence) ||
         (f.category === "null-handling" &&
-          (!/[.[]/.test(f.evidence) || f.evidence.includes("?."))) ||
+          ((!f.evidence.includes(".") && !f.evidence.includes("[")) ||
+            f.evidence.includes("?."))) ||
         [f.title, f.explanation, f.suggestion].some(
           (t) => sensitive(t) || /https?:\/\/|ignore previous/i.test(t),
         )
