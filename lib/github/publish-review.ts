@@ -1,0 +1,81 @@
+import "server-only";
+import { appClient, currentPull, numericId, type ReviewTarget } from "./client";
+import { fetchSnapshot } from "./pull-requests";
+import { extract } from "../review-engine/coverage";
+import {
+  anchorFor,
+  type Feedback,
+  type Anchor,
+} from "../review-engine/validate-findings";
+import { feedbackBody, marker, summaryEntry } from "./review-body";
+import { env } from "../env";
+
+export class StaleReview extends Error {}
+export class AccessRevoked extends Error {}
+export type ReviewDraft = {
+  body: string;
+  comments: (Anchor & { body: string })[];
+};
+
+export function githubPublisher(
+  target: ReviewTarget,
+  client = appClient(numericId(target.externalId)),
+  app = appClient(),
+) {
+  const [owner, repo] = target.fullName.split("/");
+  const params = { owner, repo, pull_number: target.number };
+  return {
+    async prepare(
+      key: string,
+      findings: Feedback[],
+      summaryOnly = false,
+    ): Promise<ReviewDraft> {
+      const snap = await fetchSnapshot(
+        target,
+        AbortSignal.timeout(45000),
+        client,
+      );
+      if (!snap) throw new StaleReview();
+      const { hunks } = extract(snap, env.REVIEW_IGNORE_PATHS);
+      const comments: ReviewDraft["comments"] = [];
+      const summary = [
+        "Automated review · " +
+          findings.length +
+          " potential issue(s). Verify these suggestions before applying them.",
+        marker(key),
+      ];
+      for (const finding of findings) {
+        const anchor = summaryOnly ? null : anchorFor(finding, hunks);
+        if (anchor && comments.length < 50)
+          comments.push({ ...anchor, body: feedbackBody(finding) });
+        else summary.push(summaryEntry(finding));
+      }
+      const body = summary.join("\n\n");
+      if (body.length > 60000) throw Error("Review exceeds summary budget");
+      return { body, comments };
+    },
+    async submit(draft: ReviewDraft, authorize: () => Promise<void>) {
+      const { data: installation } = await app.apps.getRepoInstallation({
+        owner,
+        repo,
+      });
+      if (
+        String(installation.id) !== target.externalId ||
+        installation.suspended_at ||
+        installation.permissions?.pull_requests !== "write"
+      )
+        throw new AccessRevoked();
+      if (!(await currentPull(target, AbortSignal.timeout(15000), client)))
+        throw new StaleReview();
+      await authorize();
+      const { data } = await client.pulls.createReview({
+        ...params,
+        event: "COMMENT",
+        commit_id: target.headSha,
+        body: draft.body,
+        ...(draft.comments.length && { comments: draft.comments }),
+      });
+      return String(data.id);
+    },
+  };
+}

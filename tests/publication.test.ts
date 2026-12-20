@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { expect, test, vi } from "vitest";
 import {
   anchorFor,
@@ -59,4 +60,57 @@ test("isolates untrusted Markdown, mentions and forged markers", () => {
   expect(body).not.toContain("Suggested fix");
   expect(body.match(/<!--/g)).toHaveLength(1);
   expect(body).toContain(fingerprint(finding));
+});
+
+import {
+  githubPublisher,
+  AccessRevoked,
+  StaleReview,
+} from "../lib/github/publish-review";
+const target = {
+  fullName: "org/repo",
+  externalId: "7",
+  number: 9,
+  repositoryId: BigInt(2),
+  pullRequestId: BigInt(3),
+  baseSha: "base",
+  headSha: "head",
+};
+test("verifies permission, head and lease before a commit-pinned COMMENT", async () => {
+  const installation = { id: 7, permissions: { pull_requests: "write" } };
+  const pr = {
+    id: 3,
+    state: "open",
+    base: { repo: { id: 2 }, sha: "base" },
+    head: { sha: "head" },
+  };
+  const createReview = vi.fn(async () => ({ data: { id: 8 } }));
+  const publisher = githubPublisher(
+    target,
+    { pulls: { get: async () => ({ data: pr }), createReview } } as never,
+    {
+      apps: { getRepoInstallation: async () => ({ data: installation }) },
+    } as never,
+  );
+  const draft = {
+    body: "review",
+    comments: [
+      { path: "new.ts", line: 4, side: "RIGHT" as const, body: "comment" },
+    ],
+  };
+  const authorize = vi.fn(async () => {});
+  installation.permissions.pull_requests = "read";
+  await expect(publisher.submit(draft, authorize)).rejects.toThrow(
+    AccessRevoked,
+  );
+  installation.permissions.pull_requests = "write";
+  pr.head.sha = "next";
+  await expect(publisher.submit(draft, authorize)).rejects.toThrow(StaleReview);
+  expect(createReview).not.toHaveBeenCalled();
+  pr.head.sha = "head";
+  await publisher.submit(draft, authorize);
+  expect(authorize).toHaveBeenCalledTimes(1);
+  expect(createReview).toHaveBeenCalledWith(
+    expect.objectContaining({ ...draft, event: "COMMENT", commit_id: "head" }),
+  );
 });
