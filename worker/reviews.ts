@@ -9,7 +9,7 @@ export const maxAttempts = 3;
 export async function runReview(
   id: string,
   check: ReviewCheck = inspectDiff,
-  timeoutMs = process.env.REVIEW_AI === "local" ? 240000 : 20000,
+  timeoutMs = process.env.REVIEW_AI === "local" ? null : 20000,
 ) {
   const jobLease = randomUUID();
   const claimed = await prisma.review.updateManyAndReturn({
@@ -33,7 +33,7 @@ export async function runReview(
   const attempts = claimed[0].jobAttempts;
   try {
     if (attempts > maxAttempts) throw new Error("Lease expired");
-    await withCurrentHead(id, { jobLease }, check, timeoutMs);
+    await withCurrentHead(id, { jobLease, leaseMs }, check, timeoutMs);
   } catch {
     const terminal = attempts >= maxAttempts;
     const updated = await prisma.review.updateMany({

@@ -106,6 +106,28 @@ async function Detail({ params }: Props) {
           <p>
             {details.Model} · {details.Summary}
           </p>
+          {saved?.ai && (
+            <details>
+              <summary>
+                <ChevronDown size={16} />
+                AI coverage · {saved.ai.files.length} files checked
+              </summary>
+              {saved.ai.files.map(({ path, count }) => (
+                <p key={path} className="nm-between">
+                  <code>{path}</code>
+                  <span>
+                    {count} {count === 1 ? "chunk" : "chunks"}
+                  </span>
+                </p>
+              ))}
+              {saved.ai.skipped.map(({ path, reason }, i) => (
+                <p key={i} className="nm-between diff-warning">
+                  <code>{path}</code>
+                  <span>Skipped · {reason}</span>
+                </p>
+              ))}
+            </details>
+          )}
           {data.findings.map((f) => (
             <details key={f.id} open>
               <summary>

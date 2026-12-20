@@ -92,7 +92,10 @@ test("a late worker cannot overwrite a newer push", async () => {
     const { id } = await prisma.review.findFirstOrThrow({
       where: { repositoryId: repo.id },
     });
-    await runReview(id, async () => {
+    let lostLease: unknown;
+    await runReview(id, async (_target, _signal, renew) => {
+      if (!renew) throw Error("Missing lease renewal");
+      await renew();
       await send("push", {
         ...payload,
         action: "synchronize",
@@ -102,8 +105,10 @@ test("a late worker cannot overwrite a newer push", async () => {
           head: { sha: "c".repeat(40) },
         },
       });
+      lostLease = await renew().catch((error) => error);
       return true;
     });
+    expect(lostLease).toEqual(new Error("Review no longer eligible"));
     expect(await prisma.review.findUnique({ where: { id } })).toMatchObject({
       jobStatus: "SUPERSEDED",
     });

@@ -47,6 +47,14 @@ export function displayDiff(snapshot: Snapshot) {
 }
 
 const savedSchema = z.object({
+  ai: z
+    .object({
+      files: z.array(z.object({ path: z.string(), count: z.number() })),
+      skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+      redacted: z.number(),
+      rejected: z.number(),
+    })
+    .optional(),
   baseSha: z.string(),
   headSha: z.string(),
   partial: z.boolean(),

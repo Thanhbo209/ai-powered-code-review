@@ -8,6 +8,7 @@ type Coverage = ReturnType<typeof analyze>["coverage"];
 export type ReviewCheck = (
   target: ReviewTarget,
   signal: AbortSignal,
+  renew?: () => Promise<void>,
 ) => Promise<
   | boolean
   | Coverage
@@ -24,9 +25,10 @@ export type ReviewCheck = (
 export async function withCurrentHead(
   id: string,
   stage:
-    { jobLease: string } | { publish: (target: ReviewTarget) => Promise<void> },
+    | { jobLease: string; leaseMs?: number }
+    | { publish: (target: ReviewTarget) => Promise<void> },
   check: ReviewCheck = isCurrentPull,
-  timeoutMs = 20000,
+  timeoutMs: number | null = 20000,
 ) {
   const owned =
     "publish" in stage
@@ -73,9 +75,20 @@ export async function withCurrentHead(
   const canRun = () =>
     prisma.review.findFirst({ where: eligible, select: { id: true } });
   if (await canRun()) {
-    const signal = AbortSignal.timeout(timeoutMs);
+    const signal =
+      timeoutMs === null
+        ? new AbortController().signal
+        : AbortSignal.timeout(timeoutMs);
+    const renew = async () => {
+      if (!("jobLease" in stage) || !stage.leaseMs) return;
+      const renewed = await prisma.review.updateMany({
+        where: eligible,
+        data: { dispatchAt: new Date(Date.now() + stage.leaseMs) },
+      });
+      if (!renewed.count) throw Error("Review no longer eligible");
+    };
     const current = await Promise.race([
-      check(target, signal),
+      check(target, signal, renew),
       new Promise<never>((_, reject) =>
         signal.addEventListener("abort", () => reject(signal.reason), {
           once: true,

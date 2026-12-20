@@ -12,13 +12,28 @@ export async function reviewBugs(
   chunks: Hunk[][],
   model: BugModel,
   signal: AbortSignal,
+  renew?: () => Promise<void>,
 ) {
-  const { requests, excluded } = inputs(chunks);
+  const { requests, skipped, redacted } = inputs(chunks);
   const accepted = new Map<string, BugFinding>();
+  const checked = new Map<string, number>();
   let rejected = 0;
   for (const { path, prompt, anchors } of requests) {
     signal.throwIfAborted();
-    const result = await model(bugPolicy, prompt, responseSchema, signal);
+    await renew?.();
+    let result: unknown;
+    try {
+      result = await model(bugPolicy, prompt, responseSchema, signal);
+    } catch {
+      signal.throwIfAborted();
+      try {
+        result = await model(bugPolicy, prompt, responseSchema, signal);
+      } catch {
+        signal.throwIfAborted();
+        skipped.push({ path, reason: "model failed twice" });
+        continue;
+      }
+    }
     if (
       !result ||
       typeof result !== "object" ||
@@ -27,8 +42,10 @@ export async function reviewBugs(
       result.findings.length > 3
     ) {
       rejected++;
+      skipped.push({ path, reason: "malformed response" });
       continue;
     }
+    checked.set(path, (checked.get(path) ?? 0) + 1);
     for (const candidate of result.findings) {
       const f = findingSchema.safeParse(candidate).data;
       if (
@@ -53,16 +70,28 @@ export async function reviewBugs(
         accepted.set(key, f);
     }
   }
+  if (!checked.size && skipped.some((s) => s.reason === "model failed twice"))
+    throw Error("Local review unavailable");
   const findings = [...accepted.values()];
   return {
     findings,
+    ai: {
+      files: Array.from(checked, ([path, count]) => ({ path, count })),
+      skipped,
+      redacted,
+      rejected,
+    },
     summary:
       findings.length +
       " potential defects. " +
-      requests.length +
-      " chunks checked, " +
-      excluded +
-      " skipped, " +
+      Array.from(checked.values()).reduce((sum, n) => sum + n, 0) +
+      " chunks checked across " +
+      checked.size +
+      " files, " +
+      skipped.length +
+      " exclusions, " +
+      redacted +
+      " lines redacted, " +
       rejected +
       " unsupported outputs discarded. Confidence is heuristic.",
   };
