@@ -7,6 +7,8 @@ import { listWorkspaces } from "@/lib/dal/workspaces";
 import { appSlug } from "@/lib/github/config";
 import { repositoryDashboard } from "@/lib/github/repositories";
 import { FailedJobs } from "@/components/repositories/failed-jobs";
+import { workspaceActivity } from "@/lib/dal/activity";
+import { RecentActivity } from "@/components/repositories/activity";
 
 type Params = Promise<{ workspace?: string; notice?: string }>;
 
@@ -24,6 +26,14 @@ async function Dashboard({ params }: { params: Params }) {
   const data =
     id && slug ? await repositoryDashboard(viewer, id).catch(() => null) : null;
   const manager = current?.role === "OWNER" || current?.role === "ADMIN";
+  const repositoryIds =
+    data?.groups.flatMap((group) =>
+      group.repositories.map((repo) => repo.id),
+    ) ?? [];
+  const activity =
+    id && data
+      ? await workspaceActivity(viewer.userId, id, repositoryIds)
+      : null;
 
   return (
     <RepositoryDashboard
@@ -36,14 +46,13 @@ async function Dashboard({ params }: { params: Params }) {
       configured={Boolean(slug)}
       notice={notice}
       data={data}
+      activity={activity && <RecentActivity {...activity} />}
       failures={
         id && data && manager ? (
           <FailedJobs
             workspaceId={id}
             userId={viewer.userId}
-            repositoryIds={data.groups.flatMap((group) =>
-              group.repositories.map((repo) => repo.id),
-            )}
+            repositoryIds={repositoryIds}
           />
         ) : null
       }
