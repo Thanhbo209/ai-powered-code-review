@@ -1,3 +1,4 @@
+import { ReviewOverview } from "@/components/reviews/review-overview";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
@@ -40,6 +41,11 @@ async function Detail({ params }: Props) {
           Repositories
         </a>
         <div className="nm-row">
+          {diff && (
+            <a className="jump-diff" href="#files">
+              View files ↓
+            </a>
+          )}
           <ThemeToggle />
           <a
             className="nm-button"
@@ -75,23 +81,7 @@ async function Detail({ params }: Props) {
             <span>Worker · {details["Worker status"].toLowerCase()}</span>
           )}
         </div>
-        <details>
-          <summary>
-            Pull request & review details <ChevronDown size={16} />
-          </summary>
-          <dl>
-            {Object.entries(details).map(
-              ([key, value]) =>
-                value != null &&
-                value !== "" && (
-                  <div key={key}>
-                    <dt>{key}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ),
-            )}
-          </dl>
-        </details>
+        <ReviewOverview details={details} />
         {saved && (
           <details open={!diff}>
             <summary>

@@ -1,4 +1,6 @@
 "use client";
+import { CodeHunk, languageFor } from "./code-hunk";
+import { WrapText, Maximize2, Minimize2 } from "lucide-react";
 import { useState } from "react";
 import {
   FileCode2,
@@ -17,6 +19,8 @@ type Props = ReturnType<typeof displayDiff>;
 type FileEntry = Props["files"][number];
 
 export function DiffExplorer({ files, coverage: c }: Props) {
+  const [wrap, setWrap] = useState(false);
+  const [focus, setFocus] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [path, setPath] = useState("");
@@ -68,9 +72,14 @@ export function DiffExplorer({ files, coverage: c }: Props) {
           <p>{c.unlisted} files were missing from GitHub’s file list.</p>
         )}
       </section>
-      <div className="diff-grid">
+      <div id="files" className="diff-grid" data-focus={focus && !!active}>
         <aside className="nm-flat">
-          <h2>Changed files</h2>
+          <div className="nm-between">
+            <h2>Changed files</h2>
+            <span className="activity-state">
+              {filtered.length} / {files.length}
+            </span>
+          </div>
           <label className="nm-inset nm-row">
             <Search size={16} />
             <input
@@ -100,7 +109,10 @@ export function DiffExplorer({ files, coverage: c }: Props) {
               >
                 {f.reason ? <FileMinus2 size={16} /> : <FileCode2 size={16} />}
                 <span>
-                  {f.path}
+                  <b>{f.path.split("/").at(-1)}</b>
+                  {f.path.includes("/") && (
+                    <small>{f.path.slice(0, f.path.lastIndexOf("/"))}/</small>
+                  )}
                   <small>
                     {f.status} · <ins>+{f.additions}</ins>{" "}
                     <del>−{f.deletions}</del>
@@ -112,7 +124,14 @@ export function DiffExplorer({ files, coverage: c }: Props) {
           </div>
         </aside>
         {active ? (
-          <FileView key={active.path} file={active} />
+          <FileView
+            key={active.path}
+            file={active}
+            wrap={wrap}
+            focus={focus}
+            toggleWrap={() => setWrap(!wrap)}
+            toggleFocus={() => setFocus(!focus)}
+          />
         ) : (
           <p role="status" className="nm-inset diff-message">
             No matching files.
@@ -123,12 +142,46 @@ export function DiffExplorer({ files, coverage: c }: Props) {
   );
 }
 
-function FileView({ file: f }: { file: FileEntry }) {
+function FileView({
+  file: f,
+  wrap,
+  focus,
+  toggleWrap,
+  toggleFocus,
+}: {
+  file: FileEntry;
+  wrap: boolean;
+  focus: boolean;
+  toggleWrap: () => void;
+  toggleFocus: () => void;
+}) {
   const [index, setIndex] = useState(0);
   const part = f.parts[index];
   return (
     <section className="nm-flat diff-view">
-      <h2>{f.path}</h2>
+      <div className="nm-between file-toolbar">
+        <h2>{f.path}</h2>
+        <div className="nm-row">
+          {part && (
+            <button
+              className="nm-button"
+              aria-pressed={wrap}
+              onClick={toggleWrap}
+            >
+              <WrapText size={16} />
+              Wrap
+            </button>
+          )}
+          <button
+            className="nm-button"
+            aria-pressed={focus}
+            onClick={toggleFocus}
+          >
+            {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            {focus ? "Show files" : "Focus"}
+          </button>
+        </div>
+      </div>
       {f.previous && <p>Previously {f.previous}</p>}
       <p>
         {f.status} · <ins>+{f.additions}</ins> <del>−{f.deletions}</del> ·{" "}
@@ -174,7 +227,8 @@ function FileView({ file: f }: { file: FileEntry }) {
           )}
           <div
             key={index}
-            className="nm-inset diff-code"
+            className="diff-code"
+            data-wrap={wrap}
             tabIndex={0}
             role="region"
             aria-label="Unified diff"
@@ -184,37 +238,13 @@ function FileView({ file: f }: { file: FileEntry }) {
                 <tr>
                   <th>Old</th>
                   <th>New</th>
-                  <th colSpan={2}>Changes</th>
+                  <th colSpan={2}>
+                    Changes · {languageFor(f.path).toUpperCase()}
+                  </th>
                 </tr>
               </thead>
               {part.hunks.map((h, i) => (
-                <tbody key={i}>
-                  <tr>
-                    <th colSpan={4}>{h.header}</th>
-                  </tr>
-                  {h.lines.map((line, j) => (
-                    <tr
-                      key={j}
-                      data-kind={line.kind}
-                      title={
-                        line.kind === "addition"
-                          ? "RIGHT · " + line.newLine
-                          : line.kind
-                      }
-                    >
-                      <td>{line.oldLine}</td>
-                      <td>{line.newLine}</td>
-                      <td>
-                        {line.kind === "addition"
-                          ? "+"
-                          : line.kind === "deletion"
-                            ? "−"
-                            : " "}
-                      </td>
-                      <td>{line.content}</td>
-                    </tr>
-                  ))}
-                </tbody>
+                <CodeHunk key={i} h={h} />
               ))}
             </table>
           </div>
