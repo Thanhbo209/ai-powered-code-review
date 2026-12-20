@@ -3,6 +3,8 @@ import { env } from "../lib/env";
 import {
   githubPublisher,
   AccessRevoked,
+  InvalidAnchor,
+  ReviewRejected,
   StaleReview,
 } from "../lib/github/publish-review";
 import { fingerprint, marker } from "../lib/github/review-body";
@@ -106,14 +108,30 @@ export async function publishNext(factory = githubPublisher, onlyId?: string) {
     // Never repeat a POST whose outcome is unknown, even if GitHub's list is delayed.
     if (!existing && !sending) {
       const draft = await remote.prepare(key, [...unique.values()]);
-      const reviewId = await remote.submit(draft, async () => {
+      const authorize = async () => {
         const lock = await prisma.review.updateMany({
-          where: { ...eligible, publishStatus: "PENDING" },
+          where: {
+            ...eligible,
+            publishStatus: sending ? "SENDING" : "PENDING",
+          },
           data: { publishStatus: "SENDING" },
         });
         if (!lock.count) throw new StaleReview();
         sending = true;
-      });
+      };
+      let reviewId: string;
+      try {
+        reviewId = await remote.submit(draft, authorize);
+      } catch (error) {
+        if (!(error instanceof InvalidAnchor)) throw error;
+        // A definitive anchor rejection permits one summary-only fallback.
+        const found = await remote.find(key);
+        if (found) reviewId = found.id;
+        else {
+          const summary = await remote.prepare(key, [...unique.values()], true);
+          reviewId = await remote.submit(summary, authorize);
+        }
+      }
       await prisma.review.updateMany({
         where: owned,
         data: { githubReviewId: reviewId },
@@ -153,15 +171,20 @@ export async function publishNext(factory = githubPublisher, onlyId?: string) {
   } catch (err) {
     if (err instanceof StaleReview)
       return finish("STALE", "Revision changed or repository access disabled.");
-    if (sending)
+    if (err instanceof ReviewRejected || err instanceof InvalidAnchor)
       return finish(
-        attempt >= 4 ? "UNCERTAIN" : "SENDING",
-        "GitHub receipt unconfirmed. Automatic resubmission blocked.",
+        "FAILED",
+        "GitHub rejected the review payload (422). Findings remain available here.",
       );
     if (err instanceof AccessRevoked)
       return finish(
         "FAILED",
         "Check GitHub App installation and pull request write permission.",
+      );
+    if (sending)
+      return finish(
+        attempt >= 4 ? "UNCERTAIN" : "SENDING",
+        "GitHub receipt unconfirmed. Automatic resubmission blocked.",
       );
     return finish(
       attempt >= 4 ? "FAILED" : "PENDING",

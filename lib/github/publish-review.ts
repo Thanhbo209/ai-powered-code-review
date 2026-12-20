@@ -13,6 +13,8 @@ import { appSlug } from "./config";
 
 export class StaleReview extends Error {}
 export class AccessRevoked extends Error {}
+export class InvalidAnchor extends Error {}
+export class ReviewRejected extends Error {}
 export type ReviewDraft = {
   body: string;
   comments: (Anchor & { body: string })[];
@@ -96,13 +98,32 @@ export function githubPublisher(
       if (!(await currentPull(target, AbortSignal.timeout(15000), client)))
         throw new StaleReview();
       await authorize();
-      const { data } = await client.pulls.createReview({
-        ...params,
-        event: "COMMENT",
-        commit_id: target.headSha,
-        body: draft.body,
-        ...(draft.comments.length && { comments: draft.comments }),
-      });
+      const { data } = await client.pulls
+        .createReview({
+          ...params,
+          event: "COMMENT",
+          commit_id: target.headSha,
+          body: draft.body,
+          ...(draft.comments.length && { comments: draft.comments }),
+        })
+        .catch((error: unknown) => {
+          const { status, response } = error as {
+            status?: number;
+            response?: { data?: { errors?: unknown } };
+          };
+          if (
+            status === 422 &&
+            draft.comments.length &&
+            /\b(line|start_line|side|position|diff|path)\b/i.test(
+              JSON.stringify(response?.data?.errors) ?? "",
+            )
+          )
+            throw new InvalidAnchor();
+          if (status === 422) throw new ReviewRejected();
+          if (status === 401 || status === 403 || status === 404)
+            throw new AccessRevoked();
+          throw error;
+        });
       return String(data.id);
     },
   };

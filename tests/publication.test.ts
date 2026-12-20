@@ -215,3 +215,107 @@ test("outdated findings remain available internally without a GitHub write", asy
     await cleanup();
   }
 });
+
+test.each([false, true])(
+  "maps a real hunk through the publisher and reconciles a simulated receipt (anchor rejected %s)",
+  async (rejectAnchor) => {
+    const { id, read, cleanup } = await setupPublication();
+    try {
+      vi.stubEnv("GITHUB_APP_ID", "1");
+      vi.stubEnv("GITHUB_APP_SLUG", "sample");
+      vi.stubEnv("GITHUB_PRIVATE_KEY", "test");
+      const user = { login: "sample[bot]" };
+      const reviews: unknown[] = [];
+      const comments: unknown[] = [];
+      const listReviews = vi.fn();
+      const createReview = vi.fn(
+        async (payload: {
+          commit_id: string;
+          body: string;
+          comments?: { body: string }[];
+        }) => {
+          if (rejectAnchor && payload.comments)
+            throw {
+              status: 422,
+              response: { data: { errors: ["Line must be part of the diff"] } },
+            };
+          reviews.push({
+            user,
+            id: 90,
+            state: "COMMENTED",
+            commit_id: payload.commit_id,
+            body: payload.body,
+          });
+          if (payload.comments)
+            comments.push({ user, id: 91, body: payload.comments[0].body });
+          return { data: { id: 90 } };
+        },
+      );
+      await publishNext(
+        (t) =>
+          githubPublisher(
+            t,
+            {
+              paginate: async (fn: unknown) =>
+                fn === listReviews ? reviews : comments,
+              pulls: {
+                listReviews,
+                listCommentsForReview: vi.fn(),
+                createReview,
+                get: async () => ({
+                  data: {
+                    id: Number(t.pullRequestId),
+                    state: "open",
+                    base: {
+                      sha: t.baseSha,
+                      repo: { id: Number(t.repositoryId) },
+                    },
+                    head: { sha: t.headSha },
+                    changed_files: 1,
+                  },
+                }),
+                listFiles: async () => ({
+                  data: [
+                    {
+                      filename: "new.ts",
+                      status: "modified",
+                      additions: 1,
+                      deletions: 0,
+                      patch: "@@ -3 +3,2 @@\n same\n+return user.name;",
+                    },
+                  ],
+                }),
+              },
+            } as never,
+            {
+              apps: {
+                getRepoInstallation: async () => ({
+                  data: {
+                    id: Number(t.externalId),
+                    permissions: { pull_requests: "write" },
+                  },
+                }),
+              },
+            } as never,
+          ),
+        id,
+      );
+      expect(reviews).toHaveLength(1);
+      expect(createReview.mock.calls[0][0]).toMatchObject({
+        event: "COMMENT",
+        comments: [{ path: "new.ts", line: 4, side: "RIGHT" }],
+      });
+      if (rejectAnchor)
+        expect(createReview.mock.calls[1][0].body).toContain(
+          fingerprint(finding),
+        );
+      expect(await read()).toMatchObject({
+        publishStatus: "PUBLISHED",
+        githubReviewId: "90",
+        findings: [{ githubCommentId: rejectAnchor ? null : "91" }],
+      });
+    } finally {
+      await cleanup();
+    }
+  },
+);

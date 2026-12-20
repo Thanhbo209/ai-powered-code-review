@@ -48,6 +48,10 @@ const groups = [
     Icon: Workflow,
     keys: [
       "Review status",
+      "Publication",
+      "Publication attempts",
+      "Publication error",
+      "GitHub review ID",
       "Worker status",
       "Config revision",
       "Attempts",

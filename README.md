@@ -120,3 +120,11 @@ The override sets REVIEW_AI=local on the worker. The Vercel AI SDK calls llama.c
 New eligible PRs run one review at a time with a 60-second per-call timeout. The worker checks every eligible source chunk sequentially, with tests last. Documentation and configuration files are excluded by default. Inputs split at line boundaries to keep each prompt within 5,200 bytes. The worker renews its lease before each chunk and retries a failed model call once. The coverage record includes per-file counts, redactions and exclusions under `diffCoverage.ai`. Sensitive filenames are excluded and suspected credentials are masked on a best-effort basis. Keep secrets out of repositories. The review summary reports skipped chunks separately from diff extraction coverage. Findings include a short evidence line stored in PostgreSQL. Only added lines with matching evidence and a heuristic score of at least 0.65 are accepted. A clean result cannot establish correctness.
 
 View results from Recent activity → View diff or use the authenticated GET /api/reviews/{id} endpoint. Older pending reviews are not automatically replayed. No comments are posted to GitHub.
+
+## Inline GitHub reviews
+
+Publication is off by default. Apply migrations first. To opt in, set `GITHUB_PUBLISH_REVIEWS=true` in the worker environment and recreate the worker with the local AI Compose override. This enables visible feedback on all review-enabled repositories. Start with a disposable repository. Existing completed reviews are not backfilled.
+
+New completed reviews with findings queue one commit-pinned GitHub COMMENT. The worker checks repository access, installation permissions and both SHAs before publishing. Only verified right-side additions receive inline feedback. Unmapped findings go into the summary. An explicit GitHub anchor rejection permits one summary-only fallback after reconciliation. This feature never requests changes or approves a PR.
+
+The review page shows publication status, links and sanitized failures. For uncertain submissions, the worker checks the app bot’s review and finding markers without resending the write. After four unsuccessful checks it stops with UNCERTAIN. Inspect GitHub before any manual intervention. Disabling publication pauses pending deliveries.
