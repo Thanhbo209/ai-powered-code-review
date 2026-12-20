@@ -1,3 +1,14 @@
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogClose,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useTransition } from "react";
 import { GitBranch, RefreshCw, BookMarked, Unplug } from "lucide-react";
 import { updateRepository } from "@/actions/repositories";
 import type { repositoryDashboard } from "@/lib/github/repositories";
@@ -19,6 +30,7 @@ function RepositoryName({ fullName }: { fullName: string }) {
 }
 
 export function InstallationGroup({ id, group, canManage }: Props) {
+  const [pending, startTransition] = useTransition();
   return (
     <article className="repo-list">
       <header className="nm-between">
@@ -28,32 +40,42 @@ export function InstallationGroup({ id, group, canManage }: Props) {
             <form
               action={updateRepository.bind(null, id, "sync", group.externalId)}
             >
-              <button className="nm-button">
+              <Button variant="plain" type="submit" className="nm-button">
                 <RefreshCw size={15} />
                 Sync
-              </button>
+              </Button>
             </form>
-            <form
-              action={updateRepository.bind(
-                null,
-                id,
-                "disconnect",
-                group.externalId,
-              )}
-              onSubmit={(event) => {
-                if (
-                  !confirm(
-                    "Disconnect this installation and disable its reviews?",
-                  )
-                )
-                  event.preventDefault();
-              }}
-            >
-              <button className="nm-button">
+            <Dialog>
+              <DialogTrigger className="nm-button">
                 <Unplug size={15} />
                 Disconnect
-              </button>
-            </form>
+              </DialogTrigger>
+              <DialogContent className="nm-popup">
+                <DialogTitle>Disconnect @{group.accountLogin}?</DialogTitle>
+                <DialogDescription>
+                  This will disable reviews for every repository in this
+                  installation.
+                </DialogDescription>
+                <form
+                  className="nm-between"
+                  action={updateRepository.bind(
+                    null,
+                    id,
+                    "disconnect",
+                    group.externalId,
+                  )}
+                >
+                  <DialogClose className="nm-button">Cancel</DialogClose>
+                  <Button
+                    variant="plain"
+                    type="submit"
+                    className="nm-button primary"
+                  >
+                    Disconnect
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         )}
       </header>
@@ -80,24 +102,23 @@ export function InstallationGroup({ id, group, canManage }: Props) {
             </div>
           </div>
           {canManage ? (
-            <form
-              action={updateRepository.bind(
-                null,
-                id,
-                repo.reviewEnabled ? "disable" : "enable",
-                repo.id,
-              )}
-            >
-              <button
-                role="switch"
+            <label className="nm-row review-switch">
+              Reviews {repo.reviewEnabled ? "on" : "off"}
+              <Switch
                 aria-label={"Reviews for " + repo.fullName}
-                aria-checked={repo.reviewEnabled}
-                className="nm-button review-switch"
-              >
-                Reviews {repo.reviewEnabled ? "on" : "off"}
-                <span className="nm-inset switch-track" />
-              </button>
-            </form>
+                checked={repo.reviewEnabled}
+                disabled={pending}
+                onCheckedChange={(checked) =>
+                  startTransition(async () => {
+                    await updateRepository(
+                      id,
+                      checked ? "enable" : "disable",
+                      repo.id,
+                    );
+                  })
+                }
+              />
+            </label>
           ) : (
             <span>Reviews {repo.reviewEnabled ? "on" : "off"}</span>
           )}

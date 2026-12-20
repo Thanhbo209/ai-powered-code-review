@@ -12,6 +12,7 @@ export type ChangedFile = {
   omitted?: "too-large";
 };
 export type Snapshot = {
+  totals?: { additions: number; deletions: number; title: string };
   metadata?: Record<string, string | number | null>;
   baseSha: string;
   headSha: string;
@@ -72,6 +73,11 @@ export async function fetchSnapshot(
   const end = await currentPull(target, signal, client, mode);
   if (!end || end.changed_files !== start.changed_files) return null;
   return {
+    totals: {
+      additions: end.additions,
+      deletions: end.deletions,
+      title: end.title,
+    },
     metadata:
       mode === "inspect"
         ? {

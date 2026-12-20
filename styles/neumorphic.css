@@ -264,3 +264,27 @@ h2 {
     transition: none !important;
   }
 }
+.filter-options {
+  background: var(--background);
+  color: var(--foreground);
+  padding: 5px;
+  border: 1px solid #94a3b84d;
+  border-radius: 16px;
+  box-shadow: 0 10px 26px #11142933;
+}
+.filter-options [data-slot="select-item"] {
+  cursor: pointer;
+  min-height: 36px;
+  border-radius: 10px;
+}
+.filter-options
+  [data-slot="select-item"]:is([data-highlighted], [data-selected]) {
+  color: var(--violet);
+  background: color-mix(in srgb, var(--violet) 12%, transparent);
+}
+[data-slot="select-trigger"] [data-slot="select-value"] {
+  overflow: hidden;
+}
+[data-slot="select-trigger"][aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}

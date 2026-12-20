@@ -116,6 +116,8 @@ export async function receivePullRequest(deliveryId: string, payload: unknown) {
       },
       data: {
         diffCoverage: Prisma.DbNull,
+        changeSummary: Prisma.DbNull,
+        requestedAt: new Date(),
         publishStatus: null,
         publishAttempts: 0,
         publishAfter: null,

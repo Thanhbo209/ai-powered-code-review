@@ -5,6 +5,7 @@ import { fingerprint } from "./review-body";
 import { isCurrentPull, type ReviewTarget } from "./client";
 import type { analyze } from "../review-engine/chunks";
 import type { BugFinding } from "../review-engine/finding-schema";
+import type { ChangeSummary } from "../review-engine/summary";
 type Coverage = ReturnType<typeof analyze>["coverage"];
 
 export type ReviewCheck = (
@@ -14,8 +15,10 @@ export type ReviewCheck = (
 ) => Promise<
   | boolean
   | Coverage
+  | { coverage: Coverage; changeSummary: ChangeSummary }
   | {
       coverage: Coverage;
+      changeSummary?: ChangeSummary;
       findings: BugFinding[];
       model: string;
       summary: string;
@@ -102,6 +105,16 @@ export async function withCurrentHead(
       else {
         const report =
           typeof current === "object" && "findings" in current ? current : null;
+        const changeSummary =
+          typeof current === "object" && "changeSummary" in current
+            ? current.changeSummary
+            : undefined;
+        const diffCoverage =
+          typeof current === "object"
+            ? "coverage" in current
+              ? current.coverage
+              : current
+            : undefined;
         return prisma.$transaction(async (tx) => {
           const done = await tx.review.updateMany({
             where: eligible,
@@ -109,16 +122,15 @@ export async function withCurrentHead(
               jobStatus: "COMPLETED",
               jobLease: null,
               errorMessage: null,
-              ...(typeof current === "object" && {
-                diffCoverage:
-                  "coverage" in current ? current.coverage : current,
-              }),
+              diffCoverage,
+              changeSummary,
               ...(report && {
                 status: "COMPLETED" as const,
                 completedAt: new Date(),
                 summary: report.summary,
                 model: report.model,
                 ...(env.GITHUB_PUBLISH_REVIEWS &&
+                  !row.githubReviewId &&
                   report.findings.length > 0 && {
                     publishStatus: "PENDING" as const,
                     publishAfter: new Date(),
@@ -128,20 +140,31 @@ export async function withCurrentHead(
           });
           if (!done.count) return false;
           if (report) {
+            const previous = await tx.finding.findMany({
+              where: { reviewId: id },
+              select: { fingerprint: true, githubCommentId: true },
+            });
+            const links = new Map(
+              previous.map((f) => [f.fingerprint, f.githubCommentId]),
+            );
             await tx.finding.deleteMany({ where: { reviewId: id } });
             if (report.findings.length)
               await tx.finding.createMany({
-                data: report.findings.map(({ path, explanation, ...f }) => ({
-                  ...f,
-                  filePath: path,
-                  description: explanation,
-                  fingerprint: fingerprint({
+                data: report.findings.map(({ path, explanation, ...f }) => {
+                  const fp = fingerprint({
                     ...f,
                     filePath: path,
                     description: explanation,
-                  }),
-                  reviewId: id,
-                })),
+                  });
+                  return {
+                    ...f,
+                    filePath: path,
+                    description: explanation,
+                    fingerprint: fp,
+                    githubCommentId: links.get(fp),
+                    reviewId: id,
+                  };
+                }),
               });
           }
           return true;

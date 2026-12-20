@@ -67,6 +67,28 @@ test("a server session opens only its own workspace and is invalidated on logout
         path: testInfo.outputPath("workspace-" + width + ".png"),
       });
     }
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("link", { name: "Reviews", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Review history" }),
+    ).toBeVisible();
+    await expect(page.getByText(/No reviews yet/)).toBeVisible();
+    await page.getByRole("combobox", { name: "Status" }).press("Enter");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("combobox", { name: "Severity" }).click();
+    await page.getByRole("option", { name: "High", exact: true }).click();
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/severity=HIGH/);
+    await expect(page.getByText(/No reviews match/)).toBeVisible();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await page.evaluate(() => document.body.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+    await page.getByRole("link", { name: "Repositories", exact: true }).click();
+    await expect(avatar).toBeVisible();
     await page.route(avatarUrl, (route) => route.abort());
     await page.reload();
     await expect(avatar).toHaveText("WO");

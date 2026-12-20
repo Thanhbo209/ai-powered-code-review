@@ -7,7 +7,8 @@ import {
   type Feedback,
   type Anchor,
 } from "../review-engine/validate-findings";
-import { feedbackBody, marker, summaryEntry } from "./review-body";
+import { feedbackBody, marker, summaryEntry, summaryBody } from "./review-body";
+import { summarySchema } from "../review-engine/summary";
 import { env } from "../env";
 import { appSlug } from "./config";
 
@@ -59,6 +60,7 @@ export function githubPublisher(
       key: string,
       findings: Feedback[],
       summaryOnly = false,
+      saved?: unknown,
     ): Promise<ReviewDraft> {
       const snap = await fetchSnapshot(
         target,
@@ -74,6 +76,13 @@ export function githubPublisher(
           " potential issue(s). Verify these suggestions before applying them.",
         marker(key),
       ];
+      const change = summarySchema.safeParse(saved).data;
+      if (
+        change &&
+        change.headSha === target.headSha &&
+        change.baseSha === target.baseSha
+      )
+        summary.unshift(summaryBody(change));
       for (const finding of findings) {
         const anchor = summaryOnly ? null : anchorFor(finding, hunks);
         if (anchor && comments.length < 50)

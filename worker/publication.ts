@@ -107,7 +107,12 @@ export async function publishNext(factory = githubPublisher, onlyId?: string) {
     if (existing) sending = true;
     // Never repeat a POST whose outcome is unknown, even if GitHub's list is delayed.
     if (!existing && !sending) {
-      const draft = await remote.prepare(key, [...unique.values()]);
+      const draft = await remote.prepare(
+        key,
+        [...unique.values()],
+        false,
+        row.changeSummary,
+      );
       const authorize = async () => {
         const lock = await prisma.review.updateMany({
           where: {
@@ -128,7 +133,12 @@ export async function publishNext(factory = githubPublisher, onlyId?: string) {
         const found = await remote.find(key);
         if (found) reviewId = found.id;
         else {
-          const summary = await remote.prepare(key, [...unique.values()], true);
+          const summary = await remote.prepare(
+            key,
+            [...unique.values()],
+            true,
+            row.changeSummary,
+          );
           reviewId = await remote.submit(summary, authorize);
         }
       }

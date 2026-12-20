@@ -1,11 +1,16 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
+import { FilterSelect } from "@/components/filter-select";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
   Bell,
   BookMarked,
+  GitPullRequest,
   Boxes,
   ChevronRight,
   ChevronLeft,
@@ -78,9 +83,9 @@ export function RepositoryDashboard({
   const [requestedPage, setPage] = useState(1);
   const list = useRef<HTMLElement>(null);
   const [read, setRead] = useState(false);
-  const drawer = useRef<HTMLDialogElement>(null);
-  const settings = useRef<HTMLDialogElement>(null);
-  const notifications = useRef<HTMLDialogElement>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [notifications, setNotifications] = useState(false);
   const workspace = memberships.find((m) => m.workspace.id === id);
   const repos = data?.groups.flatMap((g) => g.repositories) ?? [];
   const { visible, total, pages, page, start } = repositoryPage(
@@ -124,12 +129,18 @@ export function RepositoryDashboard({
           className="nm-nav nm-button"
           onClick={() => {
             clearFilters();
-            drawer.current?.close();
+            setDrawer(false);
           }}
         >
           <BookMarked size={19} />
           Repositories
         </a>
+        {id && (
+          <a href={"/reviews?workspace=" + id} className="nm-nav nm-button">
+            <GitPullRequest size={19} />
+            Reviews
+          </a>
+        )}
       </nav>
       <nav aria-label="Workspaces">
         <h2>Workspaces</h2>
@@ -137,7 +148,7 @@ export function RepositoryDashboard({
           <Link
             key={w.id}
             href={"/repositories?workspace=" + w.id}
-            onClick={() => drawer.current?.close()}
+            onClick={() => setDrawer(false)}
             aria-current={w.id === id ? "page" : undefined}
             className="nm-nav nm-button"
           >
@@ -149,39 +160,45 @@ export function RepositoryDashboard({
           </Link>
         ))}
       </nav>
-      <button
+      <Button
+        variant="plain"
         className="nm-button settings"
         onClick={() => {
-          drawer.current?.close();
-          settings.current?.showModal();
+          setDrawer(false);
+          setSettings(true);
         }}
       >
         <Settings size={19} /> Settings
-      </button>
+      </Button>
     </div>
   );
   return (
     <div className="workspace-shell">
       <aside>{navigation}</aside>
-      <dialog className="drawer" ref={drawer} aria-label="Navigation">
-        <button
-          className="drawer-close"
-          aria-label="Close navigation"
-          onClick={() => drawer.current?.close()}
-        >
-          <X />
-        </button>
-        {navigation}
-      </dialog>
+      <Dialog open={drawer} onOpenChange={setDrawer}>
+        <DialogContent showCloseButton={false} className="drawer">
+          <DialogTitle className="sr-only">Navigation</DialogTitle>
+          <Button
+            variant="plain"
+            className="drawer-close"
+            aria-label="Close navigation"
+            onClick={() => setDrawer(false)}
+          >
+            <X />
+          </Button>
+          {navigation}
+        </DialogContent>
+      </Dialog>
       <main className="workspace-main" id="repositories">
         <header className="nm-flat topbar">
-          <button
+          <Button
+            variant="plain"
             className="nm-button nm-circle menu"
             aria-label="Open navigation"
-            onClick={() => drawer.current?.showModal()}
+            onClick={() => setDrawer(true)}
           >
             <Menu size={19} />
-          </button>
+          </Button>
           <div className="crumb">
             <span>{workspace?.workspace.name ?? "Workspace"}</span>
             <ChevronRight size={16} />
@@ -189,21 +206,23 @@ export function RepositoryDashboard({
           </div>
           <div className="nm-row utilities">
             <ThemeToggle />
-            <button
+            <Button
+              variant="plain"
               className="nm-button nm-circle"
               aria-label="Notifications"
               onClick={() => {
                 setRead(true);
-                notifications.current?.showModal();
+                setNotifications(true);
               }}
             >
               <Bell size={19} />
               {!read && <span className="status-dot" />}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="plain"
               className="nm-button nm-circle avatar"
               aria-label={"Account settings for " + username}
-              onClick={() => settings.current?.showModal()}
+              onClick={() => setSettings(true)}
             >
               {avatarUrl?.startsWith(
                 "https://avatars.githubusercontent.com/",
@@ -221,16 +240,20 @@ export function RepositoryDashboard({
               ) : (
                 username.slice(0, 2).toUpperCase()
               )}
-            </button>
+            </Button>
           </div>
         </header>
         <div className="nm-between page-heading">
           <h1>Repositories</h1>
           {id && manager && configured && (
             <form action={install.bind(null, id)}>
-              <button className="nm-button primary">
+              <Button
+                variant="plain"
+                type="submit"
+                className="nm-button primary"
+              >
                 <Plus size={18} /> Install GitHub App
-              </button>
+              </Button>
             </form>
           )}
         </div>
@@ -262,7 +285,8 @@ export function RepositoryDashboard({
                   <div className="repo-toolbar">
                     <label className="nm-inset repo-search">
                       <Search size={18} />
-                      <input
+                      <Input
+                        className="border-0 shadow-none bg-transparent dark:bg-transparent px-0 focus-visible:ring-0"
                         type="search"
                         aria-label="Search repositories"
                         placeholder="Search repositories"
@@ -273,21 +297,20 @@ export function RepositoryDashboard({
                         }}
                       />
                     </label>
-                    <label className="nm-button repo-filter">
-                      <ListFilter size={17} />
-                      <select
-                        aria-label="Review status"
-                        value={filter}
-                        onChange={(e) => {
-                          setFilter(e.target.value);
-                          setPage(1);
-                        }}
-                      >
-                        <option value="all">All repositories</option>
-                        <option value="enabled">Reviews enabled</option>
-                        <option value="off">Reviews off</option>
-                      </select>
-                    </label>
+                    <FilterSelect
+                      label="Review status"
+                      icon={<ListFilter size={17} />}
+                      value={filter}
+                      onChange={(next) => {
+                        setFilter(next);
+                        setPage(1);
+                      }}
+                      options={[
+                        { value: "all", label: "All repositories" },
+                        { value: "enabled", label: "Reviews enabled" },
+                        { value: "off", label: "Reviews off" },
+                      ]}
+                    />
                   </div>
                 )}
                 {!filtering &&
@@ -304,17 +327,25 @@ export function RepositoryDashboard({
                       )}
                     >
                       <span>@{item.login}</span>
-                      <button className="nm-button primary">
+                      <Button
+                        variant="plain"
+                        type="submit"
+                        className="nm-button primary"
+                      >
                         Connect installation
-                      </button>
+                      </Button>
                     </form>
                   ))}
                 {filtering && !total && (
                   <div className="nm-between connect" role="status">
                     No matching repositories.
-                    <button className="nm-button" onClick={clearFilters}>
+                    <Button
+                      variant="plain"
+                      className="nm-button"
+                      onClick={clearFilters}
+                    >
                       Clear filters
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {!filtering && !data.groups.length && (
@@ -355,25 +386,27 @@ export function RepositoryDashboard({
                       {start + 1}–{start + visible.size} of {total}
                     </span>
                     <div className="nm-row">
-                      <button
+                      <Button
+                        variant="plain"
                         className="nm-button nm-circle"
                         aria-label="Previous page"
                         disabled={page === 1}
                         onClick={() => changePage(page - 1)}
                       >
                         <ChevronLeft size={18} />
-                      </button>
+                      </Button>
                       <span>
                         Page {page} of {pages}
                       </span>
-                      <button
+                      <Button
+                        variant="plain"
                         className="nm-button nm-circle"
                         aria-label="Next page"
                         disabled={page === pages}
                         onClick={() => changePage(page + 1)}
                       >
                         <ChevronRight size={18} />
-                      </button>
+                      </Button>
                     </div>
                   </nav>
                 )}
@@ -386,44 +419,46 @@ export function RepositoryDashboard({
           </>
         )}
       </main>
-      <dialog className="nm-popup" ref={settings} aria-label="Settings">
-        <div className="nm-between">
-          <h2>Settings</h2>
-          <button
-            className="nm-button nm-circle"
-            aria-label="Close settings"
-            onClick={() => settings.current?.close()}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <p>@{username}</p>
-        <div className="nm-between">
-          Color theme <ThemeToggle />
-        </div>
-        <form action={signOut}>
-          <button className="nm-button">
-            <LogOut size={18} /> Sign out
-          </button>
-        </form>
-      </dialog>
-      <dialog
-        className="nm-popup"
-        ref={notifications}
-        aria-label="Notifications"
-      >
-        <div className="nm-between">
-          <h2>Notifications</h2>
-          <button
-            className="nm-button nm-circle"
-            aria-label="Close notifications"
-            onClick={() => notifications.current?.close()}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <p>{status}</p>
-      </dialog>
+      <Dialog open={settings} onOpenChange={setSettings}>
+        <DialogContent showCloseButton={false} className="nm-popup">
+          <div className="nm-between">
+            <DialogTitle>Settings</DialogTitle>
+            <Button
+              variant="plain"
+              className="nm-button nm-circle"
+              aria-label="Close settings"
+              onClick={() => setSettings(false)}
+            >
+              <X size={18} />
+            </Button>
+          </div>
+          <p>@{username}</p>
+          <div className="nm-between">
+            Color theme <ThemeToggle />
+          </div>
+          <form action={signOut}>
+            <Button variant="plain" type="submit" className="nm-button">
+              <LogOut size={18} /> Sign out
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={notifications} onOpenChange={setNotifications}>
+        <DialogContent showCloseButton={false} className="nm-popup">
+          <div className="nm-between">
+            <DialogTitle>Notifications</DialogTitle>
+            <Button
+              variant="plain"
+              className="nm-button nm-circle"
+              aria-label="Close notifications"
+              onClick={() => setNotifications(false)}
+            >
+              <X size={18} />
+            </Button>
+          </div>
+          <p>{status}</p>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

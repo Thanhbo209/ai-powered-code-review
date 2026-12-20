@@ -8,15 +8,17 @@ import { claimPendingReview } from "../lib/dal/reviews";
 import { getWorkspaceRepository } from "../lib/dal/workspaces";
 import { workspaceActivity } from "../lib/dal/activity";
 import { reviewDetail } from "../lib/dal/review-detail";
+import {history,requestReview} from "../lib/dal/review-history";
 import { fetchSnapshot } from "../lib/github/pull-requests";
 vi.mock("../lib/github/pull-requests", () => ({ fetchSnapshot: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 const state = vi.hoisted(() => ({
   tx: null as Prisma.TransactionClient | null,
-  snapshot: vi.fn(), userLinks: vi.fn(), ids: vi.fn(),
+  snapshot: vi.fn(), userLinks: vi.fn(), ids: vi.fn(),current:vi.fn(),
 }));
 vi.mock("../lib/github/client", () => ({
+  isCurrentPull:state.current,
   installationSnapshot: state.snapshot, userInstallations: state.userLinks,
   userRepositoryIds: state.ids, isGone: (e: { status: number }) => e.status === 404,
 }));
@@ -97,6 +99,27 @@ test("links verified accounts, isolates workspaces and fails closed on revoked g
       const detail = await reviewDetail(session,queued.id);
       expect(detail?.diff?.coverage).toMatchObject({partial:true,includedFiles:1});
       expect(JSON.stringify(detail)).not.toContain("excluded-content");
+      expect(detail?.changeSummary?.totalFiles).toBe(2);
+      await tx.review.update({where:{id:queued.id},data:{status:"COMPLETED",jobStatus:"COMPLETED",findings:{create:[
+        {category:"null-handling",severity:"HIGH",filePath:"src/main.ts",startLine:1,title:"null",description:"null reference"},
+        {category:"resource-leak",severity:"LOW",filePath:"src/main.ts",startLine:2,title:"leak",description:"leak"},
+      ]}}});
+      expect((await history(session,a.id,{status:"COMPLETED",severity:"HIGH",category:"null-handling"})).rows).toHaveLength(1);
+      expect((await history(session,a.id,{severity:"HIGH",category:"resource-leak"})).rows).toHaveLength(0);
+      expect((await history(session,b.id,{})).rows).toHaveLength(0);
+      state.ids.mockResolvedValueOnce([]);
+      expect(await requestReview(session,queued.id)).toBe(false);
+      const membership={workspaceId:a.id,userId:user.id};
+      await tx.membership.updateMany({where:membership,data:{role:"MEMBER"}});
+      expect(await requestReview(session,queued.id)).toBe(false);
+      expect(state.current).not.toHaveBeenCalled();
+      await tx.membership.updateMany({where:membership,data:{role:"OWNER"}});
+      state.current.mockResolvedValueOnce(false).mockResolvedValue(true);
+      expect(await requestReview(session,queued.id)).toBe(false);
+      expect(await requestReview(session,queued.id)).toBe(true);
+      expect(await requestReview(session,queued.id)).toBe(false);
+      expect((await history(session,a.id,{status:"QUEUED"})).rows).toHaveLength(1);
+      await tx.review.update({where:{id:queued.id},data:{jobStatus:null}});
       const removal = { ...event, action: "removed", repositories_removed: [{ id: Number(githubRepositoryId) }] };
       const deliveryId = crypto.randomUUID();
       const deliver = () => processDelivery(deliveryId, "installation_repositories", removal);

@@ -9,7 +9,7 @@
 }
 .diff-page nav > a,
 .diff-repo,
-.diff-page summary,
+.diff-page [data-slot="collapsible-trigger"],
 .diff-metrics svg {
   color: var(--violet);
   font-weight: 600;
@@ -39,18 +39,22 @@
 .diff-page p {
   margin-top: 8px;
 }
-.diff-page details {
+.diff-page [data-slot="collapsible"] {
   border-top: 1px solid #94a3b855;
   padding-top: 12px;
   margin-top: 12px;
 }
-.diff-page summary {
+.diff-page [data-slot="collapsible-trigger"] {
+  width: 100%;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 10px;
   cursor: pointer;
 }
-.diff-page details[open] svg {
+.diff-page
+  [data-slot="collapsible-trigger"][aria-expanded="true"]
+  svg.lucide-chevron-down {
   transform: rotate(180deg);
 }
 .diff-page dl {
@@ -316,13 +320,11 @@
   border-left: 3px solid var(--violet);
   padding-left: 12px;
 }
-.diff-page details[open] summary svg:first-child {
-  transform: none;
-}
-.pr-groups summary svg:last-child {
+
+.pr-groups [data-slot="collapsible-trigger"] svg:last-child {
   margin-left: auto;
 }
-.pr-groups details {
+.pr-groups [data-slot="collapsible"] {
   padding: 15px 4px 3px;
 }
 .pr-groups dl {
