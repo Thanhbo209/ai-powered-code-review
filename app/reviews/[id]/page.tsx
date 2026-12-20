@@ -103,6 +103,30 @@ async function Detail({ params }: Props) {
       {details.Model && (
         <section className="nm-flat">
           <h2>Potential bugs · {data.findings.length}</h2>
+          {details.Publication && (
+            <p className="nm-row">
+              <strong>
+                GitHub review · {details.Publication.toLowerCase()}
+              </strong>
+              {details["GitHub review ID"] && (
+                <a
+                  className="underline"
+                  href={
+                    github + "#pullrequestreview-" + details["GitHub review ID"]
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View on GitHub
+                </a>
+              )}
+            </p>
+          )}
+          {details["Publication error"] && (
+            <p role="status" className="diff-warning">
+              {details["Publication error"]}
+            </p>
+          )}
           <p>
             {details.Model} · {details.Summary}
           </p>
@@ -145,6 +169,20 @@ async function Detail({ params }: Props) {
                 <code>{f.evidence}</code>
               </pre>
               <div>{f.description}</div>
+              {f.githubCommentId ? (
+                <a
+                  className="underline"
+                  href={github + "#discussion_r" + f.githubCommentId}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View inline comment
+                </a>
+              ) : (
+                details.Publication === "PUBLISHED" && (
+                  <p>Included in the GitHub review summary.</p>
+                )
+              )}
               <p>
                 <strong>Suggested fix</strong> · {f.suggestion}
               </p>

@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 const envSchema = z.object({
+  GITHUB_PUBLISH_REVIEWS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   REVIEW_IGNORE_PATHS: z
     .string()
     .default("")
