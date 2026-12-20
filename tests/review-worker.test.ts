@@ -138,3 +138,50 @@ test("expired leases recover, timed-out attempts stop after three tries", async 
     await cleanup();
   }
 });
+
+test("the worker stores coverage without source and invalidates it on a changed base", async () => {
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  const github = await import("../lib/github/pull-requests");
+  const fetch = vi
+    .spyOn(github, "fetchSnapshot")
+    .mockImplementation(async ({ baseSha, headSha }) => ({
+      baseSha,
+      headSha,
+      totalFiles: 2,
+      files: [
+        {
+          filename: "test.ts",
+          status: "added",
+          additions: 1,
+          deletions: 0,
+          patch: "@@ -0,0 +1 @@\n+private content",
+        },
+      ],
+    }));
+  const { send, repo, payload, cleanup } = await setupPR();
+  try {
+    await send("coverage");
+    const where = { repositoryId: repo.id };
+    const read = () => prisma.review.findFirstOrThrow({ where });
+    await runReview((await read()).id);
+    const row = await read();
+    expect(row.diffCoverage).toMatchObject({
+      partial: true,
+      unlisted: 1,
+      includedFiles: 1,
+      chunkCount: 1,
+    });
+    expect(JSON.stringify(row.diffCoverage)).not.toContain("private content");
+    await send("changed-base", {
+      ...payload,
+      pull_request: { ...payload.pull_request, base: { sha: "d".repeat(40) } },
+    });
+    expect(await read()).toMatchObject({
+      jobStatus: "QUEUED",
+      diffCoverage: null,
+    });
+  } finally {
+    fetch.mockRestore();
+    await cleanup();
+  }
+});
