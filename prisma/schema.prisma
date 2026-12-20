@@ -180,6 +180,8 @@ model Finding {
   title       String
   description String
   suggestion  String?
+  evidence    String?
+  confidence  Float?
 
   review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at")
