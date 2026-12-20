@@ -131,6 +131,11 @@ model Review {
   status                ReviewStatus @default(PENDING)
   jobStatus             ReviewJobStatus? @map("job_status")
   diffCoverage          Json? @map("diff_coverage")
+  publishStatus         PublishStatus? @map("publish_status")
+  publishAfter          DateTime? @map("publish_after") @db.Timestamptz(3)
+  publishAttempts       Int @default(0) @map("publish_attempts")
+  publishError          String? @map("publish_error")
+  githubReviewId        String? @map("github_review_id")
   jobAttempts           Int @default(0) @map("job_attempts")
   jobLease              String? @map("job_lease") @db.Uuid
   dispatchAt            DateTime @default(now()) @map("dispatch_at") @db.Timestamptz(3)
@@ -150,7 +155,17 @@ model Review {
   @@index([repositoryId, pullRequestId])
   @@index([status, createdAt])
   @@index([jobStatus, dispatchAt])
+  @@index([publishStatus, publishAfter])
   @@map("reviews")
+}
+
+enum PublishStatus {
+  PENDING
+  SENDING
+  PUBLISHED
+  STALE
+  FAILED
+  UNCERTAIN
 }
 
 enum ReviewStatus {
@@ -182,6 +197,8 @@ model Finding {
   suggestion  String?
   evidence    String?
   confidence  Float?
+  fingerprint String?
+  githubCommentId String? @map("github_comment_id")
 
   review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at")

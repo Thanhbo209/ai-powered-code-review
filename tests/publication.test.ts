@@ -114,3 +114,104 @@ test("verifies permission, head and lease before a commit-pinned COMMENT", async
     expect.objectContaining({ ...draft, event: "COMMENT", commit_id: "head" }),
   );
 });
+
+import { publishNext } from "../worker/publication";
+import { setupPR } from "./pr-fixture";
+import { prisma } from "../lib/prisma";
+import { env } from "../lib/env";
+
+async function setupPublication() {
+  const fixture = await setupPR();
+  vi.stubEnv("GITHUB_WEBHOOK_SECRET", "test");
+  await fixture.send("publish");
+  const { id } = await prisma.review.findFirstOrThrow({
+    where: { repositoryId: fixture.repo.id },
+  });
+  const { head, base } = fixture.payload.pull_request;
+  await prisma.review.update({
+    where: { id },
+    data: {
+      status: "COMPLETED",
+      jobStatus: "COMPLETED",
+      completedAt: new Date(),
+      publishStatus: "PENDING",
+      publishAfter: new Date(0),
+      diffCoverage: { baseSha: base.sha, headSha: head.sha },
+      findings: { create: finding },
+    },
+  });
+  const previous = env.GITHUB_PUBLISH_REVIEWS;
+  env.GITHUB_PUBLISH_REVIEWS = true;
+  return {
+    id,
+    read: () =>
+      prisma.review.findUniqueOrThrow({
+        where: { id },
+        include: { findings: true },
+      }),
+    cleanup: async () => {
+      env.GITHUB_PUBLISH_REVIEWS = previous;
+      vi.unstubAllEnvs();
+      await fixture.cleanup();
+    },
+  };
+}
+
+test("concurrent dispatch and lost responses reconcile one review without resending", async () => {
+  const { id, read, cleanup } = await setupPublication();
+  try {
+    const receipt = {
+      id: "11",
+      body: "",
+      ids: new Map([[fingerprint(finding), "12"]]),
+    };
+    const remote = {
+      find: vi.fn().mockResolvedValue(null),
+      prepare: vi.fn().mockResolvedValue({ comments: [], body: "" }),
+      submit: vi.fn(async (_draft: unknown, authorize: () => Promise<void>) => {
+        await authorize();
+        throw Error("lost response");
+      }),
+    };
+    const run = () => publishNext(() => remote, id);
+    await Promise.all([run(), run()]);
+    expect((await read()).publishStatus).toBe("SENDING");
+    for (const value of [null, receipt]) {
+      remote.find.mockResolvedValue(value);
+      await prisma.review.update({
+        where: { id },
+        data: { publishAfter: new Date(0) },
+      });
+      await run();
+    }
+    await run();
+    expect(remote.submit).toHaveBeenCalledTimes(1);
+    expect(await read()).toMatchObject({
+      publishStatus: "PUBLISHED",
+      githubReviewId: "11",
+      findings: [{ githubCommentId: "12", fingerprint: fingerprint(finding) }],
+    });
+  } finally {
+    await cleanup();
+  }
+});
+test("outdated findings remain available internally without a GitHub write", async () => {
+  const { id, read, cleanup } = await setupPublication();
+  try {
+    const row = await read();
+    await prisma.pullRequest.update({
+      where: { id: row.pullRequestId },
+      data: { headSha: "c".repeat(40) },
+    });
+    const factory = vi.fn();
+    await publishNext(factory, id);
+    expect(factory).not.toHaveBeenCalled();
+    expect(await read()).toMatchObject({
+      publishStatus: "STALE",
+      status: "COMPLETED",
+      findings: [finding],
+    });
+  } finally {
+    await cleanup();
+  }
+});

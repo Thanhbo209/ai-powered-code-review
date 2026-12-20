@@ -1,5 +1,7 @@
 import "server-only";
 import { prisma } from "../prisma";
+import { env } from "../env";
+import { fingerprint } from "./review-body";
 import { isCurrentPull, type ReviewTarget } from "./client";
 import type { analyze } from "../review-engine/chunks";
 import type { BugFinding } from "../review-engine/finding-schema";
@@ -116,6 +118,11 @@ export async function withCurrentHead(
                 completedAt: new Date(),
                 summary: report.summary,
                 model: report.model,
+                ...(env.GITHUB_PUBLISH_REVIEWS &&
+                  report.findings.length > 0 && {
+                    publishStatus: "PENDING" as const,
+                    publishAfter: new Date(),
+                  }),
               }),
             },
           });
@@ -128,6 +135,11 @@ export async function withCurrentHead(
                   ...f,
                   filePath: path,
                   description: explanation,
+                  fingerprint: fingerprint({
+                    ...f,
+                    filePath: path,
+                    description: explanation,
+                  }),
                   reviewId: id,
                 })),
               });

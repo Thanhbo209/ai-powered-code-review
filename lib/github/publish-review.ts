@@ -9,6 +9,7 @@ import {
 } from "../review-engine/validate-findings";
 import { feedbackBody, marker, summaryEntry } from "./review-body";
 import { env } from "../env";
+import { appSlug } from "./config";
 
 export class StaleReview extends Error {}
 export class AccessRevoked extends Error {}
@@ -25,6 +26,33 @@ export function githubPublisher(
   const [owner, repo] = target.fullName.split("/");
   const params = { owner, repo, pull_number: target.number };
   return {
+    async find(key: string) {
+      const slug = appSlug();
+      if (!slug) throw new AccessRevoked();
+      const reviews = await client.paginate(client.pulls.listReviews, {
+        ...params,
+        per_page: 100,
+      });
+      const existing = reviews.find(
+        (r) =>
+          r.user?.login === slug + "[bot]" &&
+          r.commit_id === target.headSha &&
+          r.body?.includes(marker(key)),
+      );
+      if (!existing) return null;
+      if (existing.state !== "COMMENTED") throw new AccessRevoked();
+      const comments = await client.paginate(
+        client.pulls.listCommentsForReview,
+        { ...params, review_id: existing.id, per_page: 100 },
+      );
+      const ids = new Map<string, string>();
+      for (const comment of comments) {
+        const match = /<!-- ai-review:([a-f0-9]{64}) -->/.exec(comment.body);
+        if (match && comment.user?.login === slug + "[bot]")
+          ids.set(match[1], String(comment.id));
+      }
+      return { id: String(existing.id), ids, body: existing.body ?? "" };
+    },
     async prepare(
       key: string,
       findings: Feedback[],
