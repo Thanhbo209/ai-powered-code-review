@@ -1,6 +1,12 @@
 import "server-only";
 import { prisma } from "../prisma";
 import { isCurrentPull, type ReviewTarget } from "./client";
+import type { analyze } from "../review-engine/chunks";
+
+export type ReviewCheck = (
+  target: ReviewTarget,
+  signal: AbortSignal,
+) => Promise<boolean | ReturnType<typeof analyze>["coverage"]>;
 
 // Check the GitHub state AND the local lease again after network I/O.
 // A publisher must pin its GitHub commit_id to the supplied headSha.
@@ -8,7 +14,7 @@ export async function withCurrentHead(
   id: string,
   stage:
     { jobLease: string } | { publish: (target: ReviewTarget) => Promise<void> },
-  check = isCurrentPull,
+  check: ReviewCheck = isCurrentPull,
   timeoutMs = 20000,
 ) {
   const owned =
@@ -70,7 +76,12 @@ export async function withCurrentHead(
       else {
         const done = await prisma.review.updateMany({
           where: eligible,
-          data: { jobStatus: "COMPLETED", jobLease: null, errorMessage: null },
+          data: {
+            jobStatus: "COMPLETED",
+            jobLease: null,
+            errorMessage: null,
+            ...(typeof current === "object" && { diffCoverage: current }),
+          },
         });
         return done.count === 1;
       }
