@@ -76,3 +76,30 @@ test("separates intent, observed declarations, risk hypotheses and coverage limi
       false,
     );
 });
+
+import { summaryBody } from "../lib/github/review-body";
+import { fileLink, elapsed } from "../lib/review-engine/status";
+test("escapes PR text, preserves revision links and times a fresh attempt", () => {
+  const change = summarize(
+    { ...snapshot, totals: { ...snapshot.totals, title: "@team **review**" } },
+    coverage,
+  );
+  const body = summaryBody(change);
+  expect(body).not.toContain("@team");
+  expect(body).not.toContain("**review**");
+  expect(body).toContain("+120 / −20");
+  expect(body).toContain("Inferred risks");
+  expect(fileLink("org/project", "abcdef", "src/a #b.ts", 4, 5)).toBe(
+    "https://github.com/org/project/blob/abcdef/src/a%20%23b.ts#L4-L5",
+  );
+  expect(
+    elapsed({
+      createdAt: new Date(0),
+      requestedAt: new Date(60000),
+      completedAt: new Date(125000),
+      updatedAt: new Date(140000),
+      status: "COMPLETED",
+      jobStatus: "COMPLETED",
+    }),
+  ).toBe("1m 5s");
+});

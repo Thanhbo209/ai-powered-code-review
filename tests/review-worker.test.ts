@@ -152,6 +152,11 @@ test("the worker stores coverage without source and invalidates it on a changed 
     .mockImplementation(async ({ baseSha, headSha }) => ({
       baseSha,
       headSha,
+      totals: {
+        title: "Exercise review coverage",
+        additions: 15,
+        deletions: 4,
+      },
       totalFiles: 2,
       files: [
         {
@@ -177,6 +182,13 @@ test("the worker stores coverage without source and invalidates it on a changed 
       chunkCount: 1,
     });
     expect(JSON.stringify(row.diffCoverage)).not.toContain("private content");
+    expect(row.changeSummary).toMatchObject({
+      headSha: payload.pull_request.head.sha,
+      additions: 15,
+      deletions: 4,
+      unlisted: 1,
+    });
+    expect(JSON.stringify(row.changeSummary)).not.toContain("private content");
     await send("changed-base", {
       ...payload,
       pull_request: { ...payload.pull_request, base: { sha: "d".repeat(40) } },
@@ -184,6 +196,7 @@ test("the worker stores coverage without source and invalidates it on a changed 
     expect(await read()).toMatchObject({
       jobStatus: "QUEUED",
       diffCoverage: null,
+      changeSummary: null,
     });
   } finally {
     fetch.mockRestore();

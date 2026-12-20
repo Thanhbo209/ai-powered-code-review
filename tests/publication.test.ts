@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { summarize } from "../lib/review-engine/summary";
+import { analyze } from "../lib/review-engine/chunks";
 import { expect, test, vi } from "vitest";
 import {
   anchorFor,
@@ -128,6 +130,21 @@ async function setupPublication() {
     where: { repositoryId: fixture.repo.id },
   });
   const { head, base } = fixture.payload.pull_request;
+  const snapshot = {
+    headSha: head.sha,
+    baseSha: base.sha,
+    totalFiles: 1,
+    totals: { title: "Check user name", additions: 1, deletions: 0 },
+    files: [
+      {
+        filename: "new.ts",
+        status: "modified",
+        additions: 1,
+        deletions: 0,
+        patch: "@@ -3 +3,2 @@\n same\n+return user.name;",
+      },
+    ],
+  };
   await prisma.review.update({
     where: { id },
     data: {
@@ -137,6 +154,7 @@ async function setupPublication() {
       publishStatus: "PENDING",
       publishAfter: new Date(0),
       diffCoverage: { baseSha: base.sha, headSha: head.sha },
+      changeSummary: summarize(snapshot, analyze(snapshot).coverage),
       findings: { create: finding },
     },
   });
@@ -301,6 +319,11 @@ test.each([false, true])(
         id,
       );
       expect(reviews).toHaveLength(1);
+      for (const [request] of createReview.mock.calls) {
+        expect(request.body).toContain("Check user name");
+        expect(request.body).toContain("+1 / −0");
+        expect(request.body).toContain("Suggested tests");
+      }
       expect(createReview.mock.calls[0][0]).toMatchObject({
         event: "COMMENT",
         comments: [{ path: "new.ts", line: 4, side: "RIGHT" }],

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ReviewRefresh } from "@/components/reviews/refresh";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, GitPullRequest, Clock3 } from "lucide-react";
@@ -45,7 +46,16 @@ async function List({ searchParams }: Props) {
       </nav>
       <section className="nm-flat">
         <div className="diff-repo">{name}</div>
-        <h1>Review history</h1>
+        <div className="nm-between">
+          <h1>Review history</h1>
+          <ReviewRefresh
+            active={rows.some(
+              (r) =>
+                ["QUEUED", "RUNNING", "PROCESSING"].includes(reviewState(r)) ||
+                ["PENDING", "SENDING"].includes(r.publishStatus ?? ""),
+            )}
+          />
+        </div>
         <ReviewFilters
           workspace={id}
           status={status}

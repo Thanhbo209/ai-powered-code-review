@@ -6,6 +6,7 @@ import { rerunReview } from "@/actions/reviews";
 import "@/styles/reviews.css";
 import { ReviewOverview } from "@/components/reviews/review-overview";
 import { Suspense } from "react";
+import { ReviewRefresh } from "@/components/reviews/refresh";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import {
@@ -87,7 +88,20 @@ async function Detail({ params, searchParams }: Props) {
           <GitPullRequest size={19} />
           {repo} #{number}
         </div>
-        <h1>{title}</h1>
+        <div className="nm-between">
+          <h1>{title}</h1>
+          <ReviewRefresh
+            active={
+              ["QUEUED", "RUNNING", "PROCESSING"].includes(data.state) ||
+              ["PENDING", "SENDING"].includes(details.Publication ?? "")
+            }
+          />
+        </div>
+        {data.repeated && details.Model && data.state !== "COMPLETED" && (
+          <p role="status">
+            Showing the previous analysis until the new review completes.
+          </p>
+        )}
         <div className="nm-row diff-tags">
           <span
             className="activity-state"

@@ -128,3 +128,11 @@ Publication is off by default. Apply migrations first. To opt in, set `GITHUB_PU
 New completed reviews with findings queue one commit-pinned GitHub COMMENT. The worker checks repository access, installation permissions and both SHAs before publishing. Only verified right-side additions receive inline feedback. Unmapped findings go into the summary. An explicit GitHub anchor rejection permits one summary-only fallback after reconciliation. This feature never requests changes or approves a PR.
 
 The review page shows publication status, links and sanitized failures. For uncertain submissions, the worker checks the app bot’s review and finding markers without resending the write. After four unsuccessful checks it stops with UNCERTAIN. Inspect GitHub before any manual intervention. Disabling publication pauses pending deliveries.
+
+## Review history and pull request summaries
+
+Open **Reviews** from the repository sidebar. History is scoped to your current workspace and GitHub grants, with 20 reviews per page. Use the status, severity and category filters to narrow results. Finding links point to the exact reviewed commit. Active views refresh every 20 seconds while visible.
+
+New reviews save a structured summary with the checked revision. GitHub supplies overall totals, including files excluded from analysis. Subsystem counts cover listed files only. The PR title describes intent. Declaration changes come from the patch, while risks and suggested tests use subsystem rules and are hypotheses. Summary generation makes no extra model calls. Older reviews can display a reconstructed summary when GitHub still serves the exact revision.
+
+Owners and admins can re-review a current, open, non-draft revision while the repository is enabled. A new attempt reuses the revision record and replaces findings on success. Existing published reviews are not reposted. Automatic GitHub reviews still require validated findings and publication to be enabled.
