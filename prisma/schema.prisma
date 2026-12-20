@@ -131,6 +131,8 @@ model Review {
   status                ReviewStatus @default(PENDING)
   jobStatus             ReviewJobStatus? @map("job_status")
   diffCoverage          Json? @map("diff_coverage")
+  changeSummary         Json? @map("change_summary")
+  requestedAt           DateTime? @map("requested_at") @db.Timestamptz(3)
   publishStatus         PublishStatus? @map("publish_status")
   publishAfter          DateTime? @map("publish_after") @db.Timestamptz(3)
   publishAttempts       Int @default(0) @map("publish_attempts")

@@ -1,4 +1,5 @@
 import { env } from "../lib/env";
+import { summarize } from "../lib/review-engine/summary";
 import type { ReviewTarget } from "../lib/github/client";
 import { fetchSnapshot } from "../lib/github/pull-requests";
 import { analyze } from "../lib/review-engine/chunks";
@@ -19,7 +20,7 @@ export async function inspectDiff(
   const { coverage, chunks } = analyze(snapshot, env.REVIEW_IGNORE_PATHS);
   signal.throwIfAborted();
   const model = localModel();
-  if (!model) return coverage;
+  if (!model) return { coverage, changeSummary: summarize(snapshot, coverage) };
   const { ai, ...report } = await reviewBugs(chunks, model, signal, renew);
   if (
     !(await isCurrentPull(
@@ -28,5 +29,10 @@ export async function inspectDiff(
     ))
   )
     return false;
-  return { coverage: { ...coverage, ai }, model: modelName, ...report };
+  return {
+    coverage: { ...coverage, ai },
+    changeSummary: summarize(snapshot, { ...coverage, ai }),
+    model: modelName,
+    ...report,
+  };
 }

@@ -5,6 +5,7 @@ import { fingerprint } from "./review-body";
 import { isCurrentPull, type ReviewTarget } from "./client";
 import type { analyze } from "../review-engine/chunks";
 import type { BugFinding } from "../review-engine/finding-schema";
+import type { ChangeSummary } from "../review-engine/summary";
 type Coverage = ReturnType<typeof analyze>["coverage"];
 
 export type ReviewCheck = (
@@ -14,8 +15,10 @@ export type ReviewCheck = (
 ) => Promise<
   | boolean
   | Coverage
+  | { coverage: Coverage; changeSummary: ChangeSummary }
   | {
       coverage: Coverage;
+      changeSummary?: ChangeSummary;
       findings: BugFinding[];
       model: string;
       summary: string;
@@ -102,6 +105,16 @@ export async function withCurrentHead(
       else {
         const report =
           typeof current === "object" && "findings" in current ? current : null;
+        const changeSummary =
+          typeof current === "object" && "changeSummary" in current
+            ? current.changeSummary
+            : undefined;
+        const diffCoverage =
+          typeof current === "object"
+            ? "coverage" in current
+              ? current.coverage
+              : current
+            : undefined;
         return prisma.$transaction(async (tx) => {
           const done = await tx.review.updateMany({
             where: eligible,
@@ -109,10 +122,8 @@ export async function withCurrentHead(
               jobStatus: "COMPLETED",
               jobLease: null,
               errorMessage: null,
-              ...(typeof current === "object" && {
-                diffCoverage:
-                  "coverage" in current ? current.coverage : current,
-              }),
+              diffCoverage,
+              changeSummary,
               ...(report && {
                 status: "COMPLETED" as const,
                 completedAt: new Date(),
